@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truenas-pydisk"
+version = "0.0.1"
+description = "Python library for working with disks on TrueNAS"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "LGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "TrueNAS Engineering", email = "dev@truenas.com" }]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/truenas/truenas_pydisk"
+
+[tool.setuptools.packages.find]
+include = ["truenas_pydisk*"]
+
+[tool.setuptools.package-data]
+truenas_pydisk = ["py.typed"]
+
+[tool.mypy]
+strict = true
+files = ["truenas_pydisk"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
