@@ -16,6 +16,29 @@ The library uses only the Python standard library and runs only on Linux.
 
 A package is added when its first module is added.
 
+## Usage
+
+```python
+import os
+
+from truenas_pydisk.block import read_geometry, wipe_quick
+from truenas_pydisk.gpt import data_disk_table, read_gpt, write_gpt
+
+fd = os.open("/dev/sdb", os.O_RDWR | os.O_EXCL)
+try:
+    geometry = read_geometry(fd)
+    wipe_quick(fd, geometry.logical_block_size)
+    write_gpt(fd, geometry, data_disk_table(geometry))
+finally:
+    os.close(fd)
+
+fd = os.open("/dev/sdb", os.O_RDONLY)
+try:
+    table = read_gpt(fd, read_geometry(fd).logical_block_size)
+finally:
+    os.close(fd)
+```
+
 ## Checks
 
 ```sh
