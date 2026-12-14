@@ -3,8 +3,13 @@ from __future__ import annotations
 import pytest
 
 from truenas_pydisk.block import BlockGeometry
-from truenas_pydisk.constants import ZFS_LINUX_PARTITION_GUID
-from truenas_pydisk.gpt import data_disk_table, data_partition_size
+from truenas_pydisk.constants import (
+    BIOS_BOOT_PARTITION_GUID,
+    EFI_SYSTEM_PARTITION_GUID,
+    LEGACY_BIOS_BOOTABLE_ATTRIBUTE,
+    ZFS_LINUX_PARTITION_GUID,
+)
+from truenas_pydisk.gpt import boot_disk_table, data_disk_table, data_partition_size
 
 MIB = 1024**2
 GIB = 1024**3
@@ -51,3 +56,36 @@ def test_data_disk_table(
 def test_data_disk_table_errors(size: int, error: str) -> None:
     with pytest.raises(ValueError, match=error):
         data_disk_table(geometry(GIB, 512, 512), size)
+
+
+@pytest.mark.parametrize(
+    "disk_geometry,size,partitions",
+    (
+        (geometry(10 * GIB, 512, 512), None, ((2048, 4095), (4096, 1052671), (1052672, 20971486))),
+        (geometry(10 * GIB, 512, 4096), None, ((2048, 4095), (4096, 1052671), (1052672, 20971486))),
+        (geometry(10 * GIB, 4096, 4096), None, ((256, 511), (512, 131583), (131584, 2621434))),
+        (geometry(10 * GIB, 65536, 65536), None, ((16, 31), (32, 8223), (8224, 163837))),
+        pytest.param(
+            geometry(16 * GIB, 512, 512),
+            (33554398 - 1050664 + 1) * 512,
+            ((40, 2087), (2088, 1050663), (1050664, 33554398)),
+            id="512n-4k-aligned-mirror",
+        ),
+    ),
+)
+def test_boot_disk_table(
+    disk_geometry: BlockGeometry, size: int | None, partitions: tuple[tuple[int, int], ...]
+) -> None:
+    table = boot_disk_table(disk_geometry, size)
+    assert tuple((p.first_lba, p.last_lba) for p in table.partitions) == partitions
+    assert tuple((p.number, p.type_guid, p.attributes, p.name) for p in table.partitions) == (
+        (1, BIOS_BOOT_PARTITION_GUID, LEGACY_BIOS_BOOTABLE_ATTRIBUTE, ""),
+        (2, EFI_SYSTEM_PARTITION_GUID, 0, ""),
+        (3, ZFS_LINUX_PARTITION_GUID, 0, ""),
+    )
+
+
+@pytest.mark.parametrize("disk_size,size,error", ((512 * MIB, None, "too small"), (GIB, 1000, "multiple")))
+def test_boot_disk_table_errors(disk_size: int, size: int | None, error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        boot_disk_table(geometry(disk_size, 512, 512), size)

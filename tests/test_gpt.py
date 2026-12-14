@@ -12,7 +12,15 @@ import pytest
 
 from truenas_pydisk.block import BlockGeometry
 from truenas_pydisk.constants import BIOS_BOOT_PARTITION_GUID, EFI_SYSTEM_PARTITION_GUID, ZFS_LINUX_PARTITION_GUID
-from truenas_pydisk.gpt import GptPartition, GptTable, check_table, data_disk_table, read_gpt, write_gpt
+from truenas_pydisk.gpt import (
+    GptPartition,
+    GptTable,
+    boot_disk_table,
+    check_table,
+    data_disk_table,
+    read_gpt,
+    write_gpt,
+)
 from truenas_pydisk.gpt.ondisk import (
     BOOT_INDICATOR,
     ENTRIES_SIZE,
@@ -98,10 +106,13 @@ def primary_header(fd: int, block_size: int) -> GptHeader:
     return header
 
 
+@pytest.mark.parametrize("layout", (data_disk_table, boot_disk_table))
 @pytest.mark.parametrize("geometry", GEOMETRIES)
-def test_data_disk_table_round_trip(disk: Callable[[int], int], geometry: BlockGeometry) -> None:
+def test_layout_round_trip(
+    disk: Callable[[int], int], geometry: BlockGeometry, layout: Callable[[BlockGeometry], GptTable]
+) -> None:
     fd = disk(geometry.size_bytes)
-    table = data_disk_table(geometry)
+    table = layout(geometry)
     write_gpt(fd, geometry, table)
     assert read_gpt(fd, geometry.logical_block_size) == table
     assert os.fstat(fd).st_size == geometry.size_bytes

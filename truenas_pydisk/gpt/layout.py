@@ -3,20 +3,31 @@ from __future__ import annotations
 import uuid
 
 from truenas_pydisk.block.geometry import BlockGeometry
-from truenas_pydisk.constants import ZFS_LINUX_PARTITION_GUID
+from truenas_pydisk.constants import (
+    BIOS_BOOT_PARTITION_GUID,
+    EFI_SYSTEM_PARTITION_GUID,
+    LEGACY_BIOS_BOOTABLE_ATTRIBUTE,
+    ZFS_LINUX_PARTITION_GUID,
+)
 from truenas_pydisk.gpt.ondisk import entries_blocks
 from truenas_pydisk.gpt.types import GptPartition, GptTable
 
 __all__ = (
     "ALIGNMENT_BYTES",
+    "BIOS_BOOT_SIZE_BYTES",
+    "EFI_SYSTEM_SIZE_BYTES",
     "MAX_END_RESERVE_BYTES",
     "align_down",
     "align_up",
+    "boot_disk_table",
     "data_disk_table",
     "data_partition_size",
+    "stacked_table",
 )
 
 ALIGNMENT_BYTES = 1024 * 1024
+BIOS_BOOT_SIZE_BYTES = 1024 * 1024
+EFI_SYSTEM_SIZE_BYTES = 512 * 1024 * 1024
 MAX_END_RESERVE_BYTES = 2 * 1024 * 1024 * 1024
 
 
@@ -38,40 +49,79 @@ def data_partition_size(geometry: BlockGeometry) -> int:
     return align_down(geometry.size_bytes - reserve, ALIGNMENT_BYTES)
 
 
-def data_disk_table(geometry: BlockGeometry, size_bytes: int | None = None) -> GptTable:
-    """Return a table with one ZFS partition for a data disk.
+def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | None, int], ...]) -> GptTable:
+    """Return a table with `partitions` one after the other, from the start of the disk.
 
-    The partition has `size_bytes`, or `data_partition_size(geometry)` when no size is given. It starts on a 1 MiB
-    boundary. If it does not fit with that alignment, it starts on the largest smaller power of two boundary that
-    fits, down to the physical block size. A disk that replaces a disk that an old TrueNAS system partitioned needs
-    this, because those systems used the whole disk for the partition.
+    Each item of `partitions` has the type GUID, the size in bytes and the attributes of a partition. A size of `None`
+    on the last item makes that partition use the rest of the disk. Each partition starts on a 1 MiB boundary. If the
+    partitions do not fit with that alignment, they start on the largest smaller power of two boundary that fits, down
+    to the physical block size.
     """
-    if size_bytes is None:
-        size_bytes = data_partition_size(geometry)
     block_size = geometry.logical_block_size
-    if size_bytes <= 0 or size_bytes % block_size:
-        raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
+    for _, size_bytes, _ in partitions:
+        if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
+            raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
 
     first_usable_lba = 2 + entries_blocks(block_size)
     last_usable_lba = geometry.logical_blocks - 2 - entries_blocks(block_size)
     alignment = max(ALIGNMENT_BYTES, geometry.physical_block_size)
     while alignment >= geometry.physical_block_size:
-        first_lba = align_up(first_usable_lba, alignment // block_size)
-        last_lba = first_lba + size_bytes // block_size - 1
-        if last_lba <= last_usable_lba:
-            partition = GptPartition(
-                number=1,
-                type_guid=ZFS_LINUX_PARTITION_GUID,
-                unique_guid=str(uuid.uuid4()),
-                first_lba=first_lba,
-                last_lba=last_lba,
+        placed: list[GptPartition] = []
+        next_lba = first_usable_lba
+        for number, (type_guid, size_bytes, attributes) in enumerate(partitions, start=1):
+            first_lba = align_up(next_lba, alignment // block_size)
+            last_lba = last_usable_lba if size_bytes is None else first_lba + size_bytes // block_size - 1
+            if not first_lba <= last_lba <= last_usable_lba:
+                break
+            placed.append(
+                GptPartition(
+                    number=number,
+                    type_guid=type_guid,
+                    unique_guid=str(uuid.uuid4()),
+                    first_lba=first_lba,
+                    last_lba=last_lba,
+                    attributes=attributes,
+                )
             )
+            next_lba = last_lba + 1
+        if len(placed) == len(partitions):
             return GptTable(
                 disk_guid=str(uuid.uuid4()),
                 first_usable_lba=first_usable_lba,
                 last_usable_lba=last_usable_lba,
-                partitions=(partition,),
+                partitions=tuple(placed),
             )
         alignment //= 2
 
-    raise ValueError(f"The disk is too small for a data partition of {size_bytes} bytes")
+    raise ValueError("The disk is too small for the partitions")
+
+
+def data_disk_table(geometry: BlockGeometry, size_bytes: int | None = None) -> GptTable:
+    """Return a table with one ZFS partition for a data disk.
+
+    The partition has `size_bytes`, or `data_partition_size(geometry)` when no size is given. The alignment is the
+    same as in `stacked_table`. A disk that replaces a disk that an old TrueNAS system partitioned needs the smaller
+    alignments, because those systems used the whole disk for the partition.
+    """
+    if size_bytes is None:
+        size_bytes = data_partition_size(geometry)
+    return stacked_table(geometry, ((ZFS_LINUX_PARTITION_GUID, size_bytes, 0),))
+
+
+def boot_disk_table(geometry: BlockGeometry, size_bytes: int | None = None) -> GptTable:
+    """Return a table for a boot disk.
+
+    Partition 1 is a 1 MiB BIOS boot partition with the legacy BIOS bootable attribute. Partition 2 is a 512 MiB EFI
+    system partition. Partition 3 is the ZFS partition for the boot pool. It has `size_bytes`, or the rest of the disk
+    when no size is given. The alignment is the same as in `stacked_table`. Some boot disks that TrueNAS partitioned
+    with sgdisk have partitions aligned to 4 KiB. A disk that joins a mirror with such a disk needs the
+    smaller alignments to fit a ZFS partition of the same size.
+    """
+    return stacked_table(
+        geometry,
+        (
+            (BIOS_BOOT_PARTITION_GUID, BIOS_BOOT_SIZE_BYTES, LEGACY_BIOS_BOOTABLE_ATTRIBUTE),
+            (EFI_SYSTEM_PARTITION_GUID, EFI_SYSTEM_SIZE_BYTES, 0),
+            (ZFS_LINUX_PARTITION_GUID, size_bytes, 0),
+        ),
+    )
