@@ -6,6 +6,7 @@ __all__ = (
     "BIOS_BOOT_PARTITION_GUID",
     "BLKGETSIZE64",
     "BLKPBSZGET",
+    "BLKRRPART",
     "BLKSSZGET",
     "BLK_MAX_BLOCK_SIZE",
     "EFI_SYSTEM_PARTITION_GUID",
@@ -14,10 +15,11 @@ __all__ = (
     "ZFS_LINUX_PARTITION_GUID",
 )
 
-# The ioctl numbers are from include/uapi/linux/fs.h. BLKSSZGET is _IO(0x12, 104), BLKPBSZGET is
-# _IO(0x12, 123) and BLKGETSIZE64 is _IOR(0x12, 114, size_t) with an 8-byte size_t.
+# The ioctl numbers are from include/uapi/linux/fs.h. BLKRRPART is _IO(0x12, 95), BLKSSZGET is _IO(0x12, 104),
+# BLKPBSZGET is _IO(0x12, 123) and BLKGETSIZE64 is _IOR(0x12, 114, size_t) with an 8-byte size_t.
 BLKSSZGET = 0x1268
 BLKPBSZGET = 0x127B
+BLKRRPART = 0x125F
 BLKGETSIZE64 = 0x80081272
 
 # The largest logical block size that the kernel supports, from include/linux/blkdev.h.

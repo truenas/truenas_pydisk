@@ -77,7 +77,7 @@ def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable) -> None:
     """Write the protective MBR, the primary GPT and the backup GPT of `table` to the device.
 
     Raise `ValueError` before anything is written if `table` is not valid or if the device does not have the size
-    in `geometry`.
+    in `geometry`. The kernel does not see the new table until `reread_partitions` is called.
     """
     check_table(geometry, table)
     if device_size(fd) != geometry.size_bytes:
