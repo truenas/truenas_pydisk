@@ -44,6 +44,8 @@ Read `README.md` first. It gives the layout and the check commands.
   real disk.
 - Before each commit, run `ruff check`, `ruff format --check`, `mypy`,
   `mypy --platform linux` and `pytest`.
+- The version in `pyproject.toml` and the version of the first entry in
+  `debian/changelog` must be the same. `tests/test_version.py` checks this.
 
 ## Writing
 

@@ -1,0 +1,19 @@
+Source: truenas-pydisk
+Section: contrib/python
+Priority: optional
+Maintainer: TrueNAS Engineering <dev@truenas.com>
+Build-Depends: debhelper-compat (= 12),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-setuptools
+Standards-Version: 4.4.0
+Homepage: https://github.com/truenas/truenas_pydisk
+
+Package: python3-truenas-pydisk
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends}
+Description: Python library for working with disks on TrueNAS
+ This package provides a Python library to partition and wipe disks on
+ TrueNAS. It uses only the Python standard library.

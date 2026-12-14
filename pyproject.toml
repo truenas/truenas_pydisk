@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "truenas-pydisk"
-version = "0.0.1"
+version = "1.0.0"
 description = "Python library for working with disks on TrueNAS"
 readme = "README.md"
 requires-python = ">=3.13"
