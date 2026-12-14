@@ -1,3 +1,12 @@
+truenas-pydisk (1.0.1-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * Add wipe_partitions, which writes zeros to the start and the end of the
+    partitions of a new table.
+  * Write zeros to 8 MiB and not 1 MiB at each end of a partition, so that
+    blkid finds no old signatures.
+
+ -- caleb <yocalebo@gmail.com>  Mon, 14 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.0.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
   * Initial release

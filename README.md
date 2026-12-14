@@ -21,14 +21,16 @@ A package is added when its first module is added.
 ```python
 import os
 
-from truenas_pydisk.block import read_geometry, reread_partitions, wipe_quick
+from truenas_pydisk.block import read_geometry, reread_partitions, wipe_partitions, wipe_quick
 from truenas_pydisk.gpt import data_disk_table, read_gpt, write_gpt
 
 fd = os.open("/dev/sdb", os.O_RDWR | os.O_EXCL)
 try:
     geometry = read_geometry(fd)
     wipe_quick(fd, geometry.logical_block_size)
-    write_gpt(fd, geometry, data_disk_table(geometry))
+    table = data_disk_table(geometry)
+    write_gpt(fd, geometry, table)
+    wipe_partitions(fd, geometry.logical_block_size, table.partitions)
     reread_partitions(fd)
 finally:
     os.close(fd)
