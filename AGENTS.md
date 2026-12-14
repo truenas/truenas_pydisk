@@ -26,6 +26,12 @@ Read `README.md` first. It gives the layout and the check commands.
   `O_EXCL`.
 - Put ioctl numbers and partition type GUIDs in `truenas_pydisk/constants.py`. Get
   the values from the kernel headers or the specification and not from memory.
+- Pack and unpack the on-disk GPT structures only in `truenas_pydisk/gpt/ondisk.py`.
+- Export the public names of each package from its `__init__.py`. Other projects
+  import from the package and not from its modules.
+- Inside the library, import a name from the module that defines it and not from a
+  package `__init__.py`. This prevents import cycles between packages.
+- Do not put a docstring at the top of a module.
 - Use absolute imports, also in the same package.
 - Use `from __future__ import annotations` in each file. Use `dict`, `list`, `set`
   and `X | None` in annotations.

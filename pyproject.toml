@@ -24,7 +24,11 @@ truenas_pydisk = ["py.typed"]
 
 [tool.mypy]
 strict = true
-files = ["truenas_pydisk"]
+files = ["truenas_pydisk", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
