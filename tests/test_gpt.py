@@ -12,8 +12,17 @@ import pytest
 
 from truenas_pydisk.block import BlockGeometry
 from truenas_pydisk.constants import BIOS_BOOT_PARTITION_GUID, EFI_SYSTEM_PARTITION_GUID, ZFS_LINUX_PARTITION_GUID
-from truenas_pydisk.gpt import GptPartition, GptTable, check_table, data_disk_table, read_gpt, write_gpt
+from truenas_pydisk.gpt import (
+    GptPartition,
+    GptTable,
+    boot_disk_table,
+    check_table,
+    data_disk_table,
+    read_gpt,
+    write_gpt,
+)
 from truenas_pydisk.gpt.ondisk import (
+    BOOT_INDICATOR,
     ENTRIES_SIZE,
     ENTRY_STRUCT,
     HEADER_STRUCT,
@@ -97,10 +106,13 @@ def primary_header(fd: int, block_size: int) -> GptHeader:
     return header
 
 
+@pytest.mark.parametrize("layout", (data_disk_table, boot_disk_table))
 @pytest.mark.parametrize("geometry", GEOMETRIES)
-def test_data_disk_table_round_trip(disk: Callable[[int], int], geometry: BlockGeometry) -> None:
+def test_layout_round_trip(
+    disk: Callable[[int], int], geometry: BlockGeometry, layout: Callable[[BlockGeometry], GptTable]
+) -> None:
     fd = disk(geometry.size_bytes)
-    table = data_disk_table(geometry)
+    table = layout(geometry)
     write_gpt(fd, geometry, table)
     assert read_gpt(fd, geometry.logical_block_size) == table
     assert os.fstat(fd).st_size == geometry.size_bytes
@@ -139,12 +151,13 @@ def test_backup_header_and_entries(disk: Callable[[int], int], geometry: BlockGe
         assert zlib.crc32(entries) == header.entries_crc32
 
 
+@pytest.mark.parametrize("pmbr_boot,indicator", ((False, 0), (True, BOOT_INDICATOR)))
 @pytest.mark.parametrize("geometry", GEOMETRIES)
-def test_protective_mbr(disk: Callable[[int], int], geometry: BlockGeometry) -> None:
+def test_protective_mbr(disk: Callable[[int], int], geometry: BlockGeometry, pmbr_boot: bool, indicator: int) -> None:
     fd = disk(geometry.size_bytes)
-    write_gpt(fd, geometry, data_disk_table(geometry))
+    write_gpt(fd, geometry, data_disk_table(geometry), pmbr_boot=pmbr_boot)
     entry = PMBR_ENTRY_STRUCT.unpack_from(os.pread(fd, 512, 0), PMBR_ENTRY_OFFSET)
-    assert entry == (0, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, geometry.logical_blocks - 1)
+    assert entry == (indicator, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, geometry.logical_blocks - 1)
 
 
 def test_read_gpt_without_gpt(disk: Callable[[int], int]) -> None:

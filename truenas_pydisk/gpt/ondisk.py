@@ -8,6 +8,7 @@ import zlib
 from truenas_pydisk.gpt.types import GptPartition
 
 __all__ = (
+    "BOOT_INDICATOR",
     "ENTRIES_SIZE",
     "ENTRY_COUNT",
     "ENTRY_STRUCT",
@@ -47,6 +48,8 @@ UNUSED_TYPE_GUID = str(uuid.UUID(int=0))
 PMBR_ENTRY_STRUCT = struct.Struct("<B3sB3sII")
 PMBR_ENTRY_OFFSET = 446
 MBR_SIGNATURE = b"\x55\xaa"
+# The boot indicator of an MBR partition that BIOS firmware can boot from.
+BOOT_INDICATOR = 0x80
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -66,11 +69,15 @@ def entries_blocks(block_size: int) -> int:
     return -(-ENTRIES_SIZE // block_size)
 
 
-def pack_pmbr(logical_blocks: int, block_size: int) -> bytes:
-    """Return a protective MBR with one partition of type 0xEE for the whole disk."""
+def pack_pmbr(logical_blocks: int, block_size: int, boot: bool = False) -> bytes:
+    """Return a protective MBR with one partition of type 0xEE for the whole disk.
+
+    With `boot`, the partition has the boot indicator.
+    """
     pmbr = bytearray(block_size)
     size = min(logical_blocks - 1, 0xFFFFFFFF)
-    PMBR_ENTRY_STRUCT.pack_into(pmbr, PMBR_ENTRY_OFFSET, 0, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, size)
+    indicator = BOOT_INDICATOR if boot else 0
+    PMBR_ENTRY_STRUCT.pack_into(pmbr, PMBR_ENTRY_OFFSET, indicator, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, size)
     pmbr[510:512] = MBR_SIGNATURE
     return bytes(pmbr)
 

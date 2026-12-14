@@ -73,11 +73,14 @@ def check_table(geometry: BlockGeometry, table: GptTable) -> None:
         previous_last_lba = partition.last_lba
 
 
-def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable) -> None:
+def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable, *, pmbr_boot: bool = False) -> None:
     """Write the protective MBR, the primary GPT and the backup GPT of `table` to the device.
 
+    With `pmbr_boot`, the partition in the protective MBR has the boot indicator. This is the same as the `pmbr_boot`
+    flag of parted. Some BIOS firmware does not boot from a GPT disk without it.
+
     Raise `ValueError` before anything is written if `table` is not valid or if the device does not have the size
-    in `geometry`.
+    in `geometry`. The kernel does not see the new table until `reread_partitions` is called.
     """
     check_table(geometry, table)
     if device_size(fd) != geometry.size_bytes:
@@ -105,7 +108,7 @@ def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable) -> None:
 
     padded_entries = entries.ljust(entries_blocks(block_size) * block_size, b"\x00")
     writes = (
-        (pack_pmbr(geometry.logical_blocks, block_size), 0),
+        (pack_pmbr(geometry.logical_blocks, block_size, pmbr_boot), 0),
         (pack_header(primary, block_size), primary.current_lba * block_size),
         (padded_entries, primary.entries_lba * block_size),
         (padded_entries, backup.entries_lba * block_size),

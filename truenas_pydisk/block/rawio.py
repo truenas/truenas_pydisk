@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import fcntl
 import os
 
-__all__ = ("device_size", "write_at")
+from truenas_pydisk.constants import BLKRRPART
+
+__all__ = ("device_size", "reread_partitions", "write_at")
 
 
 def device_size(fd: int) -> int:
@@ -19,3 +22,13 @@ def write_at(fd: int, data: bytes, offset: int) -> None:
     written = os.pwrite(fd, data, offset)
     if written != len(data):
         raise OSError(f"Wrote {written} of {len(data)} bytes at offset {offset}")
+
+
+def reread_partitions(fd: int) -> None:
+    """Tell the kernel to read the partition table of the disk again.
+
+    `fd` must refer to a whole disk. Raise `OSError` with `EBUSY` when a partition of the disk is open. Also raise it
+    when another process has the disk open with `O_EXCL` and `fd` was not opened with `O_EXCL`. udev creates the
+    partition device nodes some time after this returns.
+    """
+    fcntl.ioctl(fd, BLKRRPART)
