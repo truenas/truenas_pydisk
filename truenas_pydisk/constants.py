@@ -5,6 +5,10 @@ from types import MappingProxyType
 __all__ = (
     "BIOS_BOOT_PARTITION_GUID",
     "BLKGETSIZE64",
+    "BLKPG",
+    "BLKPG_DEVNAMELTH",
+    "BLKPG_RESIZE_PARTITION",
+    "BLKPG_VOLNAMELTH",
     "BLKPBSZGET",
     "BLKRRPART",
     "BLKSSZGET",
@@ -17,11 +21,18 @@ __all__ = (
 )
 
 # The ioctl numbers are from include/uapi/linux/fs.h. BLKRRPART is _IO(0x12, 95), BLKSSZGET is _IO(0x12, 104),
-# BLKPBSZGET is _IO(0x12, 123) and BLKGETSIZE64 is _IOR(0x12, 114, size_t) with an 8-byte size_t.
+# BLKPG is _IO(0x12, 105), BLKPBSZGET is _IO(0x12, 123) and BLKGETSIZE64 is _IOR(0x12, 114, size_t) with an 8-byte
+# size_t.
 BLKSSZGET = 0x1268
+BLKPG = 0x1269
 BLKPBSZGET = 0x127B
 BLKRRPART = 0x125F
 BLKGETSIZE64 = 0x80081272
+
+# The BLKPG operation and the name sizes in struct blkpg_partition are from include/uapi/linux/blkpg.h.
+BLKPG_RESIZE_PARTITION = 3
+BLKPG_DEVNAMELTH = 64
+BLKPG_VOLNAMELTH = 64
 
 # The largest logical block size that the kernel supports, from include/linux/blkdev.h.
 BLK_MAX_BLOCK_SIZE = 64 * 1024
