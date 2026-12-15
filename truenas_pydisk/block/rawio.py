@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+import contextlib
 import fcntl
 import os
 
 from truenas_pydisk.constants import BLKRRPART
 
-__all__ = ("device_size", "reread_partitions", "write_at")
+__all__ = ("device_size", "open_disk", "reread_partitions", "write_at")
 
 
 def device_size(fd: int) -> int:
@@ -15,6 +17,20 @@ def device_size(fd: int) -> int:
         return os.lseek(fd, 0, os.SEEK_END)
     finally:
         os.lseek(fd, position, os.SEEK_SET)
+
+
+@contextlib.contextmanager
+def open_disk(path: str | os.PathLike[str], flags: int = os.O_RDWR | os.O_EXCL) -> Iterator[int]:
+    """Open the disk at `path` with `flags` and give the file descriptor to the `with` block.
+
+    Close the file descriptor when the block ends. With the default flags the open fails with `EBUSY` when the kernel
+    or another process holds the disk with an exclusive open.
+    """
+    fd = os.open(path, flags)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
 
 
 def write_at(fd: int, data: bytes, offset: int) -> None:
