@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from truenas_pydisk.block import BlockGeometry
@@ -9,7 +11,7 @@ from truenas_pydisk.constants import (
     LEGACY_BIOS_BOOTABLE_ATTRIBUTE,
     ZFS_LINUX_PARTITION_GUID,
 )
-from truenas_pydisk.gpt import boot_disk_table, data_disk_table, data_partition_size
+from truenas_pydisk.gpt import boot_disk_table, data_disk_table, data_partition_size, grow_partition
 
 MIB = 1024**2
 GIB = 1024**3
@@ -89,3 +91,26 @@ def test_boot_disk_table(
 def test_boot_disk_table_errors(disk_size: int, size: int | None, error: str) -> None:
     with pytest.raises(ValueError, match=error):
         boot_disk_table(geometry(disk_size, 512, 512), size)
+
+
+SMALL_BOOT = geometry(10 * GIB, 512, 4096)
+LARGE_BOOT = geometry(20 * GIB, 512, 4096)
+
+
+def test_grow_partition() -> None:
+    table = boot_disk_table(SMALL_BOOT, 4 * GIB)
+    grown = grow_partition(LARGE_BOOT, table, 3)
+    last_usable_lba = LARGE_BOOT.logical_blocks - 34
+    assert (grown.first_usable_lba, grown.last_usable_lba) == (34, last_usable_lba)
+    assert grown.partitions == (
+        *table.partitions[:2],
+        dataclasses.replace(table.partitions[2], last_lba=last_usable_lba),
+    )
+    sized = grow_partition(LARGE_BOOT, table, 3, 8 * GIB).partitions[2]
+    assert sized.last_lba == table.partitions[2].first_lba + 8 * GIB // 512 - 1
+
+
+@pytest.mark.parametrize("number,size", ((4, None), (3, 2 * GIB), (3, 4 * GIB + 1)))
+def test_grow_partition_errors(number: int, size: int | None) -> None:
+    with pytest.raises(ValueError):
+        grow_partition(LARGE_BOOT, boot_disk_table(SMALL_BOOT, 4 * GIB), number, size)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import uuid
 
 from truenas_pydisk.block.geometry import BlockGeometry
@@ -22,7 +23,9 @@ __all__ = (
     "boot_disk_table",
     "data_disk_table",
     "data_partition_size",
+    "grow_partition",
     "stacked_table",
+    "usable_range",
 )
 
 ALIGNMENT_BYTES = 1024 * 1024
@@ -49,6 +52,12 @@ def data_partition_size(geometry: BlockGeometry) -> int:
     return align_down(geometry.size_bytes - reserve, ALIGNMENT_BYTES)
 
 
+def usable_range(geometry: BlockGeometry) -> tuple[int, int]:
+    """Return the first and the last usable LBA of a table that `write_gpt` writes to a device with `geometry`."""
+    entries = entries_blocks(geometry.logical_block_size)
+    return 2 + entries, geometry.logical_blocks - 2 - entries
+
+
 def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | None, int], ...]) -> GptTable:
     """Return a table with `partitions` one after the other, from the start of the disk.
 
@@ -62,8 +71,7 @@ def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | No
         if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
             raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
 
-    first_usable_lba = 2 + entries_blocks(block_size)
-    last_usable_lba = geometry.logical_blocks - 2 - entries_blocks(block_size)
+    first_usable_lba, last_usable_lba = usable_range(geometry)
     alignment = max(ALIGNMENT_BYTES, geometry.physical_block_size)
     while alignment >= geometry.physical_block_size:
         placed: list[GptPartition] = []
@@ -124,4 +132,32 @@ def boot_disk_table(geometry: BlockGeometry, size_bytes: int | None = None) -> G
             (EFI_SYSTEM_PARTITION_GUID, EFI_SYSTEM_SIZE_BYTES, 0),
             (ZFS_LINUX_PARTITION_GUID, size_bytes, 0),
         ),
+    )
+
+
+def grow_partition(geometry: BlockGeometry, table: GptTable, number: int, size_bytes: int | None = None) -> GptTable:
+    """Return a copy of `table` for a device with `geometry` in which partition `number` has `size_bytes`.
+
+    With no size, the partition ends at the last usable LBA. The usable range is the one for `geometry`, so that
+    `write_gpt` puts the backup GPT at the end of a disk that became larger. The start, the GUIDs, the type, the name
+    and the attributes of the partition do not change. After `write_gpt`, call `resize_partition` to tell the kernel.
+    """
+    block_size = geometry.logical_block_size
+    if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
+        raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
+
+    first_usable_lba, last_usable_lba = usable_range(geometry)
+    partitions = list(table.partitions)
+    for index, partition in enumerate(partitions):
+        if partition.number == number:
+            last_lba = last_usable_lba if size_bytes is None else partition.first_lba + size_bytes // block_size - 1
+            if last_lba < partition.last_lba:
+                raise ValueError(f"Partition {number} cannot become smaller")
+            partitions[index] = dataclasses.replace(partition, last_lba=last_lba)
+            break
+    else:
+        raise ValueError(f"The table has no partition {number}")
+
+    return dataclasses.replace(
+        table, first_usable_lba=first_usable_lba, last_usable_lba=last_usable_lba, partitions=tuple(partitions)
     )

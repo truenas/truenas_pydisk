@@ -18,6 +18,7 @@ from truenas_pydisk.gpt import (
     boot_disk_table,
     check_table,
     data_disk_table,
+    grow_partition,
     read_gpt,
     write_gpt,
 )
@@ -116,6 +117,20 @@ def test_layout_round_trip(
     write_gpt(fd, geometry, table)
     assert read_gpt(fd, geometry.logical_block_size) == table
     assert os.fstat(fd).st_size == geometry.size_bytes
+
+
+def test_grow_partition_round_trip(disk: Callable[[int], int]) -> None:
+    small = GEOMETRIES[1]
+    large = dataclasses.replace(small, size_bytes=2 * small.size_bytes)
+    fd = disk(small.size_bytes)
+    write_gpt(fd, small, boot_disk_table(small, 4 * GIB))
+    os.ftruncate(fd, large.size_bytes)
+    table = read_gpt(fd, small.logical_block_size)
+    assert table is not None
+    grown = grow_partition(large, table, 3)
+    write_gpt(fd, large, grown)
+    assert read_gpt(fd, large.logical_block_size) == grown
+    assert primary_header(fd, large.logical_block_size).backup_lba == large.logical_blocks - 1
 
 
 def test_boot_table_round_trip(disk: Callable[[int], int]) -> None:

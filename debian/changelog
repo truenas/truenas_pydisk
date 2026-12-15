@@ -1,3 +1,12 @@
+truenas-pydisk (1.0.3-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * Add grow_partition to make a partition larger in a table.
+  * Add resize_partition to tell the kernel the new size of a partition that
+    is in use.
+  * Export stacked_table for the legacy boot disk layouts.
+
+ -- caleb <yocalebo@gmail.com>  Tue, 15 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.0.2-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
   * Add open_disk to open a disk for a with block and close it at the end.

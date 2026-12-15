@@ -2,12 +2,44 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import contextlib
+import ctypes
 import fcntl
 import os
 
-from truenas_pydisk.constants import BLKRRPART
+from truenas_pydisk.constants import BLKPG, BLKPG_DEVNAMELTH, BLKPG_RESIZE_PARTITION, BLKPG_VOLNAMELTH, BLKRRPART
 
-__all__ = ("device_size", "open_disk", "reread_partitions", "write_at")
+__all__ = (
+    "BlkpgIoctlArg",
+    "BlkpgPartition",
+    "device_size",
+    "open_disk",
+    "reread_partitions",
+    "resize_partition",
+    "write_at",
+)
+
+
+class BlkpgPartition(ctypes.Structure):
+    """struct blkpg_partition from include/uapi/linux/blkpg.h."""
+
+    _fields_ = (
+        ("start", ctypes.c_longlong),
+        ("length", ctypes.c_longlong),
+        ("pno", ctypes.c_int),
+        ("devname", ctypes.c_char * BLKPG_DEVNAMELTH),
+        ("volname", ctypes.c_char * BLKPG_VOLNAMELTH),
+    )
+
+
+class BlkpgIoctlArg(ctypes.Structure):
+    """struct blkpg_ioctl_arg from include/uapi/linux/blkpg.h."""
+
+    _fields_ = (
+        ("op", ctypes.c_int),
+        ("flags", ctypes.c_int),
+        ("datalen", ctypes.c_int),
+        ("data", ctypes.c_void_p),
+    )
 
 
 def device_size(fd: int) -> int:
@@ -48,3 +80,19 @@ def reread_partitions(fd: int) -> None:
     partition device nodes some time after this returns.
     """
     fcntl.ioctl(fd, BLKRRPART)
+
+
+def resize_partition(fd: int, number: int, start: int, length: int) -> None:
+    """Tell the kernel that partition `number` of the disk has `length` bytes from byte `start`.
+
+    Write the new table with `write_gpt` first. `start` must be the start that the kernel has for the partition. This
+    works also when the partition is in use and `reread_partitions` fails with `EBUSY`. `fd` must refer to the whole
+    disk. Open the disk without `O_EXCL`, because that open fails when a partition of the disk is in use.
+    """
+    partition = BlkpgPartition(start=start, length=length, pno=number)
+    argument = BlkpgIoctlArg(
+        op=BLKPG_RESIZE_PARTITION,
+        datalen=ctypes.sizeof(partition),
+        data=ctypes.addressof(partition),
+    )
+    fcntl.ioctl(fd, BLKPG, argument)
