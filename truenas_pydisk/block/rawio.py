@@ -52,14 +52,22 @@ def device_size(fd: int) -> int:
 
 
 @contextlib.contextmanager
-def open_disk(path: str | os.PathLike[str], flags: int = os.O_RDWR | os.O_EXCL) -> Iterator[int]:
+def open_disk(path: str | os.PathLike[str], flags: int = os.O_RDWR | os.O_EXCL, *, lock: bool = True) -> Iterator[int]:
     """Open the disk at `path` with `flags` and give the file descriptor to the `with` block.
 
     Close the file descriptor when the block ends. With the default flags the open fails with `EBUSY` when the kernel
     or another process holds the disk with an exclusive open.
+
+    With `lock`, when `flags` open the disk for writing, take an exclusive `flock` on the disk as
+    https://systemd.io/BLOCK_DEVICE_LOCKING/ describes. udev does not probe a disk while another process holds this
+    lock, so udev does not keep a partition open while the caller changes the table and calls `reread_partitions`.
+    The lock waits until a probe that is running ends. Give `lock=False` when the caller must not wait, because
+    another process can hold the lock for a long time.
     """
     fd = os.open(path, flags)
     try:
+        if lock and (flags & os.O_ACCMODE) != os.O_RDONLY:
+            fcntl.flock(fd, fcntl.LOCK_EX)
         yield fd
     finally:
         os.close(fd)
