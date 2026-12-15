@@ -8,6 +8,7 @@ import zlib
 from truenas_pydisk.block.geometry import BlockGeometry
 from truenas_pydisk.block.rawio import device_size, write_at
 from truenas_pydisk.gpt.ondisk import (
+    BOOT_CODE_SIZE,
     ENTRY_COUNT,
     UNUSED_TYPE_GUID,
     GptHeader,
@@ -77,7 +78,8 @@ def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable, *, pmbr_boot: b
     """Write the protective MBR, the primary GPT and the backup GPT of `table` to the device.
 
     With `pmbr_boot`, the partition in the protective MBR has the boot indicator. This is the same as the `pmbr_boot`
-    flag of parted. Some BIOS firmware does not boot from a GPT disk without it.
+    flag of parted. Some BIOS firmware does not boot from a GPT disk without it. The boot code in the first 440 bytes
+    of the device does not change, so that a boot loader that is installed there stays. sgdisk also keeps it.
 
     Raise `ValueError` before anything is written if `table` is not valid or if the device does not have the size
     in `geometry`. The kernel does not see the new table until `reread_partitions` is called.
@@ -88,6 +90,7 @@ def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable, *, pmbr_boot: b
 
     block_size = geometry.logical_block_size
     last_lba = geometry.logical_blocks - 1
+    boot_code = os.pread(fd, BOOT_CODE_SIZE, 0)
     entries = pack_entries(table.partitions)
     primary = GptHeader(
         current_lba=1,
@@ -108,7 +111,7 @@ def write_gpt(fd: int, geometry: BlockGeometry, table: GptTable, *, pmbr_boot: b
 
     padded_entries = entries.ljust(entries_blocks(block_size) * block_size, b"\x00")
     writes = (
-        (pack_pmbr(geometry.logical_blocks, block_size, pmbr_boot), 0),
+        (pack_pmbr(geometry.logical_blocks, block_size, pmbr_boot, boot_code), 0),
         (pack_header(primary, block_size), primary.current_lba * block_size),
         (padded_entries, primary.entries_lba * block_size),
         (padded_entries, backup.entries_lba * block_size),

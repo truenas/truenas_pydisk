@@ -1,3 +1,12 @@
+truenas-pydisk (1.0.4-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * write_gpt keeps the boot code in the first 440 bytes of the device, so
+    that a boot loader that is installed there stays when the table changes.
+  * open_disk takes an exclusive flock on a disk that it opens for writing,
+    so that udev does not probe the disk while its table changes.
+
+ -- caleb <yocalebo@gmail.com>  Tue, 15 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.0.3-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
   * Add grow_partition to make a partition larger in a table.

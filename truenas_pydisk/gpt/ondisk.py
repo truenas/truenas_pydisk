@@ -8,6 +8,7 @@ import zlib
 from truenas_pydisk.gpt.types import GptPartition
 
 __all__ = (
+    "BOOT_CODE_SIZE",
     "BOOT_INDICATOR",
     "ENTRIES_SIZE",
     "ENTRY_COUNT",
@@ -45,6 +46,8 @@ UNUSED_TYPE_GUID = str(uuid.UUID(int=0))
 
 # The fields of the protective partition are the boot indicator, the first CHS address, the partition type, the last
 # CHS address, the first LBA and the size in LBAs.
+# The first 440 bytes of an MBR are boot code. grub-install --target=i386-pc puts its boot code there.
+BOOT_CODE_SIZE = 440
 PMBR_ENTRY_STRUCT = struct.Struct("<B3sB3sII")
 PMBR_ENTRY_OFFSET = 446
 MBR_SIGNATURE = b"\x55\xaa"
@@ -69,12 +72,15 @@ def entries_blocks(block_size: int) -> int:
     return -(-ENTRIES_SIZE // block_size)
 
 
-def pack_pmbr(logical_blocks: int, block_size: int, boot: bool = False) -> bytes:
+def pack_pmbr(logical_blocks: int, block_size: int, boot: bool = False, boot_code: bytes = b"") -> bytes:
     """Return a protective MBR with one partition of type 0xEE for the whole disk.
 
-    With `boot`, the partition has the boot indicator.
+    With `boot`, the partition has the boot indicator. The MBR starts with `boot_code`.
     """
+    if len(boot_code) > BOOT_CODE_SIZE:
+        raise ValueError(f"The boot code has {len(boot_code)} bytes and not {BOOT_CODE_SIZE} or less")
     pmbr = bytearray(block_size)
+    pmbr[: len(boot_code)] = boot_code
     size = min(logical_blocks - 1, 0xFFFFFFFF)
     indicator = BOOT_INDICATOR if boot else 0
     PMBR_ENTRY_STRUCT.pack_into(pmbr, PMBR_ENTRY_OFFSET, indicator, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, size)

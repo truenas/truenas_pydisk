@@ -23,6 +23,7 @@ from truenas_pydisk.gpt import (
     write_gpt,
 )
 from truenas_pydisk.gpt.ondisk import (
+    BOOT_CODE_SIZE,
     BOOT_INDICATOR,
     ENTRIES_SIZE,
     ENTRY_STRUCT,
@@ -173,6 +174,23 @@ def test_protective_mbr(disk: Callable[[int], int], geometry: BlockGeometry, pmb
     write_gpt(fd, geometry, data_disk_table(geometry), pmbr_boot=pmbr_boot)
     entry = PMBR_ENTRY_STRUCT.unpack_from(os.pread(fd, 512, 0), PMBR_ENTRY_OFFSET)
     assert entry == (indicator, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, geometry.logical_blocks - 1)
+
+
+def test_write_gpt_keeps_boot_code(disk: Callable[[int], int]) -> None:
+    small = GEOMETRIES[1]
+    large = dataclasses.replace(small, size_bytes=2 * small.size_bytes)
+    boot_code = bytes(range(1, 221)) * 2
+    fd = disk(small.size_bytes)
+    write_gpt(fd, small, boot_disk_table(small, 4 * GIB))
+    os.pwrite(fd, boot_code, 0)
+    os.ftruncate(fd, large.size_bytes)
+    table = read_gpt(fd, small.logical_block_size)
+    assert table is not None
+    write_gpt(fd, large, grow_partition(large, table, 3), pmbr_boot=True)
+    sector = os.pread(fd, 512, 0)
+    assert sector[:BOOT_CODE_SIZE] == boot_code
+    entry = PMBR_ENTRY_STRUCT.unpack_from(sector, PMBR_ENTRY_OFFSET)
+    assert entry == (BOOT_INDICATOR, b"\x00\x02\x00", 0xEE, b"\xff\xff\xff", 1, large.logical_blocks - 1)
 
 
 def test_read_gpt_without_gpt(disk: Callable[[int], int]) -> None:
