@@ -64,7 +64,7 @@ def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | No
     Each item of `partitions` has the type GUID, the size in bytes and the attributes of a partition. A size of `None`
     on the last item makes that partition use the rest of the disk. Each partition starts on a 1 MiB boundary. If the
     partitions do not fit with that alignment, they start on the largest smaller power of two boundary that fits, down
-    to the physical block size.
+    to the logical block size.
     """
     block_size = geometry.logical_block_size
     for _, size_bytes, _ in partitions:
@@ -73,7 +73,7 @@ def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | No
 
     first_usable_lba, last_usable_lba = usable_range(geometry)
     alignment = max(ALIGNMENT_BYTES, geometry.physical_block_size)
-    while alignment >= geometry.physical_block_size:
+    while alignment >= block_size:
         placed: list[GptPartition] = []
         next_lba = first_usable_lba
         for number, (type_guid, size_bytes, attributes) in enumerate(partitions, start=1):
