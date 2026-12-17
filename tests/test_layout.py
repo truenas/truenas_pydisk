@@ -42,6 +42,9 @@ def test_data_partition_size(size: int, expected: int) -> None:
         (geometry(100 * MIB, 4096, 4096), None, (128, 25471), (6, 25594)),
         pytest.param(geometry(GIB, 512, 512), (2097152 - 69) * 512, (36, 2097118), (34, 2097118), id="512n-replace"),
         pytest.param(geometry(GIB, 4096, 4096), (262144 - 13) * 4096, (8, 262138), (6, 262138), id="4kn-replace"),
+        pytest.param(
+            geometry(GIB, 512, 16384), (2097152 - 69) * 512, (36, 2097118), (34, 2097118), id="16k-physical-replace"
+        ),
     ),
 )
 def test_data_disk_table(
@@ -72,6 +75,12 @@ def test_data_disk_table_errors(size: int, error: str) -> None:
             (33554398 - 1050664 + 1) * 512,
             ((40, 2087), (2088, 1050663), (1050664, 33554398)),
             id="512n-4k-aligned-mirror",
+        ),
+        pytest.param(
+            geometry(10 * GIB, 512, 16384),
+            (20971486 - 1050664 + 1) * 512,
+            ((40, 2087), (2088, 1050663), (1050664, 20971486)),
+            id="16k-physical-4k-aligned-mirror",
         ),
     ),
 )
