@@ -14,7 +14,7 @@ The library uses only the Python standard library and runs only on Linux.
 | `truenas_pydisk.gpt` | GPT read and write for data disks and boot disks |
 | `truenas_pydisk.scsi` | SG_IO, persistent reservations and INQUIRY |
 | `truenas_pydisk.nvme` | NVMe passthrough and reservations |
-| `truenas_pydisk.info` | Disk identity and rotation rate from sysfs and the udev database |
+| `truenas_pydisk.info` | Disk identity, rotation rate, temperature and the list of disks from sysfs and the udev database |
 
 A package is added when its first module is added.
 

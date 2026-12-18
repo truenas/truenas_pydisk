@@ -10,18 +10,22 @@ import pytest
 from truenas_pydisk.constants import VPD_BLOCK_DEVICE_CHARACTERISTICS
 from truenas_pydisk.info import (
     DiskAttributes,
+    Temperature,
     build_identifier,
     cached_rotation_rate,
+    is_disk,
+    list_disks,
     lunid_from_wwid,
     lunid_from_wwn,
     read_attributes,
     read_identity,
     read_inquiry,
+    read_temperature,
     read_udev_properties,
     read_wwid,
     serial_from_udev,
 )
-from truenas_pydisk.info.attributes import translation
+from truenas_pydisk.info.attributes import read_celsius, translation
 from truenas_pydisk.info.identity import serial_from_vpd_page
 from truenas_pydisk.info.udev import parse_udev_data, udev_fallback_identity
 from truenas_pydisk.scsi.inquiry import read_rotation_rate, read_vpd_page, rotation_rate
@@ -106,6 +110,42 @@ def test_translation(name: str, vendor: str, ata_information: bool, udev_ata: bo
     assert translation(name, vendor, ata_information, udev_ata) == result
 
 
+@pytest.mark.parametrize(
+    "name,result",
+    (
+        ("sda", True),
+        ("sdaa", True),
+        ("vdb", True),
+        ("xvdc", True),
+        ("nvme0n1", True),
+        ("nvme12n3", True),
+        ("pmem0", True),
+        ("sda1", False),
+        ("nvme0n1p1", False),
+        ("nvme0c0n1", False),
+        ("nvme0", False),
+        ("sr0", False),
+        ("md127", False),
+        ("dm-0", False),
+        ("loop0", False),
+        ("zd16", False),
+        ("mmcblk0", False),
+        ("nbd0", False),
+        ("zram0", False),
+    ),
+)
+def test_is_disk(name: str, result: bool) -> None:
+    assert is_disk(name) is result
+
+
+def test_read_celsius(tmp_path: Path) -> None:
+    (tmp_path / "temp1_input").write_text("35000\n")
+    (tmp_path / "temp1_crit").write_text("\n")
+    assert read_celsius(str(tmp_path / "temp1_input")) == 35.0
+    assert read_celsius(str(tmp_path / "temp1_crit")) is None
+    assert read_celsius(str(tmp_path / "missing")) is None
+
+
 def test_build_identifier() -> None:
     def no_uuid() -> str | None:
         return None
@@ -152,6 +192,8 @@ def test_identity_of_a_tcm_loop_disk(scsi_hosts: Callable[[int], list[int]]) -> 
     assert properties["ID_SCSI_SERIAL"] == SERIAL
     assert lunid_from_wwn(properties["ID_WWN"]) == wwid[4:20]
     assert read_inquiry(f"/sys/block/{name}/device") == ("LIO-ORG", "FILEIO", "4.0")
+    assert name in list_disks()
+    assert read_temperature(name) == Temperature(current=None, critical=None)
     assert read_attributes(name) == DiskAttributes(
         vendor="LIO-ORG",
         model="FILEIO",
