@@ -1,3 +1,10 @@
+truenas-pydisk (1.2.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * Add the nvme package, which reads and changes the reservations of an
+    NVMe namespace.
+
+ -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.1.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
   * Add the scsi package, which reads and changes the persistent

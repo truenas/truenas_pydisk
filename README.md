@@ -13,7 +13,7 @@ The library uses only the Python standard library and runs only on Linux.
 | `truenas_pydisk.block` | Disk discovery, identity, block sizes, udev data and wipe |
 | `truenas_pydisk.gpt` | GPT read and write for data disks and boot disks |
 | `truenas_pydisk.scsi` | SG_IO and persistent reservations |
-| `truenas_pydisk.nvme` | NVMe admin commands |
+| `truenas_pydisk.nvme` | NVMe passthrough and reservations |
 
 A package is added when its first module is added.
 
@@ -47,7 +47,8 @@ mypy --platform linux
 pytest
 ```
 
-The tests in `tests/test_scsi.py` that use tcm_loop run only as root on a system with the `tcm_loop` kernel module.
+The tests that use tcm_loop or nvmet run only as root on a system with these kernel modules. The nvmet tests also
+need `nvme_core.multipath=N`.
 
 ## License
 
