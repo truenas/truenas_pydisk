@@ -9,9 +9,10 @@ The library uses only the Python standard library and runs only on Linux.
 | Package | Contents |
 |---------|----------|
 | `truenas_pydisk.constants` | ioctl numbers and partition type GUIDs |
+| `truenas_pydisk.errors` | The error of a failed disk command |
 | `truenas_pydisk.block` | Disk discovery, identity, block sizes, udev data and wipe |
 | `truenas_pydisk.gpt` | GPT read and write for data disks and boot disks |
-| `truenas_pydisk.scsi` | SG_IO and VPD pages |
+| `truenas_pydisk.scsi` | SG_IO and persistent reservations |
 | `truenas_pydisk.nvme` | NVMe admin commands |
 
 A package is added when its first module is added.
@@ -45,6 +46,8 @@ mypy
 mypy --platform linux
 pytest
 ```
+
+The tests in `tests/test_scsi.py` that use tcm_loop run only as root on a system with the `tcm_loop` kernel module.
 
 ## License
 
