@@ -15,7 +15,26 @@ __all__ = (
     "BLK_MAX_BLOCK_SIZE",
     "EFI_SYSTEM_PARTITION_GUID",
     "LEGACY_BIOS_BOOTABLE_ATTRIBUTE",
+    "NO_SENSE",
     "PARTITION_TYPE_NAMES",
+    "PERSISTENT_RESERVE_IN",
+    "PERSISTENT_RESERVE_OUT",
+    "PRI_READ_KEYS",
+    "PRI_READ_RESERVATION",
+    "PRO_PREEMPT",
+    "PRO_REGISTER",
+    "PRO_REGISTER_AND_IGNORE_EXISTING_KEY",
+    "PRO_RESERVE",
+    "RECOVERED_ERROR",
+    "SAM_STAT_RESERVATION_CONFLICT",
+    "SCSI_PR_WRITE_EXCLUSIVE",
+    "SCSI_SENSE_BUFFERSIZE",
+    "SG_DXFER_FROM_DEV",
+    "SG_DXFER_TO_DEV",
+    "SG_INFO_OK",
+    "SG_INFO_OK_MASK",
+    "SG_IO",
+    "UNIT_ATTENTION",
     "ZFS_FREEBSD_PARTITION_GUID",
     "ZFS_LINUX_PARTITION_GUID",
 )
@@ -36,6 +55,37 @@ BLKPG_VOLNAMELTH = 64
 
 # The largest logical block size that the kernel supports, from include/linux/blkdev.h.
 BLK_MAX_BLOCK_SIZE = 64 * 1024
+
+# The SG_IO ioctl and its values are from include/scsi/sg.h.
+SG_IO = 0x2285
+SG_DXFER_TO_DEV = -2
+SG_DXFER_FROM_DEV = -3
+SG_INFO_OK_MASK = 0x1
+SG_INFO_OK = 0x0
+
+# The operation codes and the status are from include/scsi/scsi_proto.h.
+PERSISTENT_RESERVE_IN = 0x5E
+PERSISTENT_RESERVE_OUT = 0x5F
+SAM_STAT_RESERVATION_CONFLICT = 0x18
+
+# The sense keys are from include/scsi/scsi_sense.h.
+NO_SENSE = 0x00
+RECOVERED_ERROR = 0x01
+UNIT_ATTENTION = 0x06
+
+# The largest sense data that the kernel keeps for a command, from include/scsi/scsi_device.h.
+SCSI_SENSE_BUFFERSIZE = 96
+
+# The reservation type is from include/scsi/scsi_common.h.
+SCSI_PR_WRITE_EXCLUSIVE = 0x01
+
+# The service actions are from drivers/target/target_core_pr.h.
+PRI_READ_KEYS = 0x00
+PRI_READ_RESERVATION = 0x01
+PRO_REGISTER = 0x00
+PRO_RESERVE = 0x01
+PRO_PREEMPT = 0x04
+PRO_REGISTER_AND_IGNORE_EXISTING_KEY = 0x06
 
 BIOS_BOOT_PARTITION_GUID = "21686148-6449-6e6f-744e-656564454649"
 EFI_SYSTEM_PARTITION_GUID = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
