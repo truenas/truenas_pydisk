@@ -100,6 +100,7 @@ def nvme_hosts(tmp_path: Path) -> Iterator[Callable[[int], list[int]]]:
         subprocess.run(("udevadm", "settle"), check=True)
         for controller in controllers:
             (name,) = (path.name for path in Path(f"/sys/class/nvme/{controller}").glob(f"{controller}n*"))
+            subprocess.run(("udevadm", "wait", "--settle", "--timeout", "10", f"/dev/{name}"), check=True)
             fds.append(os.open(f"/dev/{name}", os.O_RDONLY))
         return fds
 
