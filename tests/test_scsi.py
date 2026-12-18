@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 import ctypes
-import os
-from pathlib import Path
 import struct
-import subprocess
 
 import pytest
 
@@ -22,8 +19,6 @@ from truenas_pydisk.scsi import (
 from truenas_pydisk.scsi.reservation import READ_LENGTH, parse_keys, parse_reservation
 from truenas_pydisk.scsi.sgio import SgIoHdr, command_failed, sense_key
 
-TARGET = Path("/sys/kernel/config/target")
-BACKSTORE = TARGET / "core/fileio_0/pydisk"
 KEY_A = 0x1111111100000001
 KEY_B = 0x2222222200000001
 
@@ -79,46 +74,6 @@ def test_parse_keys_reads_only_the_keys_in_the_data() -> None:
 def test_parse_reservation() -> None:
     assert parse_reservation(struct.pack(">II", 1, 0)) is None
     assert parse_reservation(struct.pack(">IIQ8x", 1, 16, KEY_A)) == KEY_A
-
-
-@pytest.fixture
-def scsi_hosts(tmp_path: Path) -> Iterator[Callable[[int], list[int]]]:
-    """Give a function that makes tcm_loop hosts for one file and returns a file descriptor for each host."""
-    if os.geteuid() != 0 or subprocess.run(("modprobe", "-a", "target_core_file", "tcm_loop")).returncode != 0:
-        pytest.skip("These tests need root and the tcm_loop kernel module")
-    # LIO writes a file in this directory at each register and fails the command when it cannot.
-    Path("/var/target/pr").mkdir(parents=True, exist_ok=True)
-    BACKSTORE.mkdir(parents=True)
-    (BACKSTORE / "control").write_text(f"fd_dev_name={tmp_path / 'disk'},fd_dev_size=1048576")
-    (BACKSTORE / "enable").write_text("1")
-    ports: list[Path] = []
-    fds: list[int] = []
-
-    def make_hosts(count: int) -> list[int]:
-        for number in range(count):
-            port = TARGET / f"loopback/naa.5001405{number:09x}/tpgt_1"
-            port.mkdir(parents=True)
-            ports.append(port)
-            # tcm_loop looks for disks when the LUN is made, so the nexus must be there first.
-            (port / "nexus").write_text(f"naa.5001406{number:09x}")
-            (port / "lun/lun_0").mkdir()
-            (port / "lun/lun_0/disk").symlink_to(BACKSTORE)
-        subprocess.run(("udevadm", "settle"), check=True)
-        for port in ports:
-            address = (port / "address").read_text().strip()
-            (name,) = os.listdir(f"/sys/class/scsi_device/{address}:0/device/block")
-            fds.append(os.open(f"/dev/{name}", os.O_RDONLY))
-        return fds
-
-    yield make_hosts
-    for fd in fds:
-        os.close(fd)
-    for port in ports:
-        (port / "lun/lun_0/disk").unlink()
-        (port / "lun/lun_0").rmdir()
-        port.rmdir()
-        port.parent.rmdir()
-    BACKSTORE.rmdir()
 
 
 def test_reservation_between_two_hosts(scsi_hosts: Callable[[int], list[int]]) -> None:
