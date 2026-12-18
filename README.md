@@ -12,8 +12,9 @@ The library uses only the Python standard library and runs only on Linux.
 | `truenas_pydisk.errors` | The error of a failed disk command |
 | `truenas_pydisk.block` | Disk discovery, identity, block sizes, udev data and wipe |
 | `truenas_pydisk.gpt` | GPT read and write for data disks and boot disks |
-| `truenas_pydisk.scsi` | SG_IO and persistent reservations |
+| `truenas_pydisk.scsi` | SG_IO, persistent reservations and INQUIRY |
 | `truenas_pydisk.nvme` | NVMe passthrough and reservations |
+| `truenas_pydisk.info` | Disk identity and rotation rate from sysfs and the udev database |
 
 A package is added when its first module is added.
 

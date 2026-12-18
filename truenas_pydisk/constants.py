@@ -14,6 +14,7 @@ __all__ = (
     "BLKSSZGET",
     "BLK_MAX_BLOCK_SIZE",
     "EFI_SYSTEM_PARTITION_GUID",
+    "INQUIRY",
     "LEGACY_BIOS_BOOTABLE_ATTRIBUTE",
     "NO_SENSE",
     "NVME_ADMIN_IDENTIFY",
@@ -54,6 +55,7 @@ __all__ = (
     "SG_INFO_OK_MASK",
     "SG_IO",
     "UNIT_ATTENTION",
+    "VPD_BLOCK_DEVICE_CHARACTERISTICS",
     "ZFS_FREEBSD_PARTITION_GUID",
     "ZFS_LINUX_PARTITION_GUID",
 )
@@ -83,9 +85,13 @@ SG_INFO_OK_MASK = 0x1
 SG_INFO_OK = 0x0
 
 # The operation codes and the status are from include/scsi/scsi_proto.h.
+INQUIRY = 0x12
 PERSISTENT_RESERVE_IN = 0x5E
 PERSISTENT_RESERVE_OUT = 0x5F
 SAM_STAT_RESERVATION_CONFLICT = 0x18
+
+# The Block Device Characteristics VPD page, which has the rotation rate, is from SBC-4.
+VPD_BLOCK_DEVICE_CHARACTERISTICS = 0xB1
 
 # The sense keys are from include/scsi/scsi_sense.h.
 NO_SENSE = 0x00

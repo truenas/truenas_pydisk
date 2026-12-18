@@ -1,3 +1,14 @@
+truenas-pydisk (1.3.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * Add the info package, which reads the serial, lunid, WWID, INQUIRY
+    strings and rotation rate of a disk from sysfs and the udev database,
+    and builds the identifier that middleware keeps.
+  * read_attributes gives the vendor, model, revision, sizes, rotation and
+    translation layer of a disk without a command to the disk.
+  * Add read_vpd_page and read_rotation_rate to the scsi package.
+
+ -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.2.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
   * Add the nvme package, which reads and changes the reservations of an
