@@ -1,10 +1,10 @@
-truenas-pydisk (1.4.1-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.4.1-0~truenas+1) unstable; urgency=medium
 
   * Export read_rotation_rate and read_vpd_page from the scsi package.
 
  -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.4.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.4.0-0~truenas+1) unstable; urgency=medium
 
   * Add list_disks and is_disk to the info package. A disk is a whole
     sd, vd, xvd, nvme or pmem disk that is not on an iSCSI session of
@@ -14,7 +14,7 @@ truenas-pydisk (1.4.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.3.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.3.0-0~truenas+1) unstable; urgency=medium
 
   * Add the info package, which reads the serial, lunid, WWID, INQUIRY
     strings and rotation rate of a disk from sysfs and the udev database,
@@ -25,21 +25,21 @@ truenas-pydisk (1.3.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.2.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.2.0-0~truenas+1) unstable; urgency=medium
 
   * Add the nvme package, which reads and changes the reservations of an
     NVMe namespace.
 
  -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.1.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.1.0-0~truenas+1) unstable; urgency=medium
 
   * Add the scsi package, which reads and changes the persistent
     reservations of a SCSI disk.
 
  -- caleb <yocalebo@gmail.com>  Fri, 18 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.5-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.5-0~truenas+1) unstable; urgency=medium
 
   * stacked_table tries alignments down to the logical block size, so that
     a disk with a large physical block size can join a mirror with a disk
@@ -47,7 +47,7 @@ truenas-pydisk (1.0.5-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Thu, 17 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.4-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.4-0~truenas+1) unstable; urgency=medium
 
   * write_gpt keeps the boot code in the first 440 bytes of the device, so
     that a boot loader that is installed there stays when the table changes.
@@ -56,7 +56,7 @@ truenas-pydisk (1.0.4-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Tue, 15 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.3-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.3-0~truenas+1) unstable; urgency=medium
 
   * Add grow_partition to make a partition larger in a table.
   * Add resize_partition to tell the kernel the new size of a partition that
@@ -65,13 +65,13 @@ truenas-pydisk (1.0.3-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Tue, 15 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.2-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.2-0~truenas+1) unstable; urgency=medium
 
   * Add open_disk to open a disk for a with block and close it at the end.
 
  -- caleb <yocalebo@gmail.com>  Tue, 15 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.1-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.1-0~truenas+1) unstable; urgency=medium
 
   * Add wipe_partitions, which writes zeros to the start and the end of the
     partitions of a new table.
@@ -80,7 +80,7 @@ truenas-pydisk (1.0.1-0~truenas+1) electriceel-truenas-unstable; urgency=medium
 
  -- caleb <yocalebo@gmail.com>  Mon, 14 Dec 2026 00:00:00 +0000
 
-truenas-pydisk (1.0.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+truenas-pydisk (1.0.0-0~truenas+1) unstable; urgency=medium
 
   * Initial release
 
