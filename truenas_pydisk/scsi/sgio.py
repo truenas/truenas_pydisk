@@ -67,11 +67,13 @@ def command_failed(header: SgIoHdr, sense: bytes) -> bool:
     return bool(header.host_status) or sense_key(sense) not in (NO_SENSE, RECOVERED_ERROR)
 
 
-def send_command(fd: int, cdb: bytes, *, data_out: bytes = b"", data_in_length: int = 0) -> bytes:
-    """Send the SCSI command `cdb` to the disk and return the data that the disk sent back.
+def send_command(
+    fd: int, cdb: bytes, *, data_out: bytes = b"", data_in_length: int = 0, timeout_ms: int = TIMEOUT_MS
+) -> bytes:
+    """Send the SCSI command `cdb` to the device and return the data that the device sent back.
 
-    Send the command one more time after a unit attention, because the disk reports a unit attention only one time.
-    Raise `CommandError` when the disk, the HBA or the driver reports an error.
+    Send the command one more time after a unit attention, because the device reports a unit attention only one
+    time. Raise `CommandError` when the device, the HBA or the driver reports an error.
     """
     command = ctypes.create_string_buffer(cdb, len(cdb))
     sense = ctypes.create_string_buffer(SCSI_SENSE_BUFFERSIZE)
@@ -88,7 +90,7 @@ def send_command(fd: int, cdb: bytes, *, data_out: bytes = b"", data_in_length: 
         dxferp=ctypes.addressof(data),
         cmdp=ctypes.addressof(command),
         sbp=ctypes.addressof(sense),
-        timeout=TIMEOUT_MS,
+        timeout=timeout_ms,
     )
     fcntl.ioctl(fd, SG_IO, header)
     if sense_key(sense.raw[: header.sb_len_wr]) == UNIT_ATTENTION:

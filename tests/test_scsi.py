@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import ctypes
+import fcntl
 import struct
 
 import pytest
@@ -14,10 +15,11 @@ from truenas_pydisk.scsi import (
     register_ignore_key,
     register_new_key,
     reserve_key,
+    send_command,
     update_key,
 )
 from truenas_pydisk.scsi.reservation import READ_LENGTH, parse_keys, parse_reservation
-from truenas_pydisk.scsi.sgio import SgIoHdr, command_failed, sense_key
+from truenas_pydisk.scsi.sgio import TIMEOUT_MS, SgIoHdr, command_failed, sense_key
 
 KEY_A = 0x1111111100000001
 KEY_B = 0x2222222200000001
@@ -59,6 +61,19 @@ def test_sense_key(sense: bytes, key: int | None) -> None:
 )
 def test_command_failed(info: int, status: int, host_status: int, sense: bytes, failed: bool) -> None:
     assert command_failed(SgIoHdr(info=info, status=status, host_status=host_status), sense) is failed
+
+
+def test_send_command_uses_the_timeout_of_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+    timeouts = []
+
+    def ioctl(fd: int, number: int, header: SgIoHdr) -> int:
+        timeouts.append(header.timeout)
+        return 0
+
+    monkeypatch.setattr(fcntl, "ioctl", ioctl)
+    send_command(0, bytes(6), data_in_length=8)
+    send_command(0, bytes(6), data_in_length=8, timeout_ms=60000)
+    assert timeouts == [TIMEOUT_MS, 60000]
 
 
 def test_parse_keys() -> None:

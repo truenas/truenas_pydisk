@@ -10,6 +10,7 @@ from truenas_pydisk.scsi.reservation import (
     reserve_key,
     update_key,
 )
+from truenas_pydisk.scsi.sgio import send_command
 
 __all__ = (
     "preempt_key",
@@ -20,5 +21,6 @@ __all__ = (
     "register_ignore_key",
     "register_new_key",
     "reserve_key",
+    "send_command",
     "update_key",
 )
