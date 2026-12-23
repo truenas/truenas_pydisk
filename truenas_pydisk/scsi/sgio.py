@@ -95,13 +95,13 @@ def send_command(
     fcntl.ioctl(fd, SG_IO, header)
     if sense_key(sense.raw[: header.sb_len_wr]) == UNIT_ATTENTION:
         fcntl.ioctl(fd, SG_IO, header)
-    if command_failed(header, sense.raw[: header.sb_len_wr]):
+    sense_data = sense.raw[: header.sb_len_wr]
+    if command_failed(header, sense_data):
         raise CommandError(
             f"SCSI command {cdb[0]:#04x} failed with status {header.status:#04x}, host status "
-            f"{header.host_status:#x}, driver status {header.driver_status:#x} and sense "
-            f"{sense.raw[: header.sb_len_wr].hex()}",
+            f"{header.host_status:#x}, driver status {header.driver_status:#x} and sense {sense_data.hex()}",
             status=header.status,
             reservation_conflict=header.status == SAM_STAT_RESERVATION_CONFLICT,
-            sense=sense.raw[: header.sb_len_wr],
+            sense=sense_data,
         )
     return data.raw[: len(data) - header.resid]

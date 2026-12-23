@@ -5,6 +5,7 @@ import struct
 import uuid
 import zlib
 
+from truenas_pydisk.block.geometry import BlockGeometry
 from truenas_pydisk.gpt.types import GptPartition
 
 __all__ = (
@@ -16,6 +17,7 @@ __all__ = (
     "GptHeader",
     "HEADER_CRC32_OFFSET",
     "HEADER_STRUCT",
+    "MAX_NAME_BYTES",
     "MBR_SIGNATURE",
     "PMBR_ENTRY_OFFSET",
     "PMBR_ENTRY_STRUCT",
@@ -28,6 +30,7 @@ __all__ = (
     "pack_pmbr",
     "unpack_entry",
     "unpack_header",
+    "usable_range",
 )
 
 SIGNATURE = b"EFI PART"
@@ -37,17 +40,18 @@ REVISION = 0x00010000
 # count, the entry size and the CRC32 of the entries.
 HEADER_STRUCT = struct.Struct("<8sIIIIQQQQ16sQIII")
 HEADER_CRC32_OFFSET = struct.calcsize("<8sII")
+MAX_NAME_BYTES = 72
 # The entry fields are the type GUID, the unique GUID, the first and the last LBA, the attributes and the name in
 # UTF-16LE.
-ENTRY_STRUCT = struct.Struct("<16s16sQQQ72s")
+ENTRY_STRUCT = struct.Struct(f"<16s16sQQQ{MAX_NAME_BYTES}s")
 ENTRY_COUNT = 128
 ENTRIES_SIZE = ENTRY_COUNT * ENTRY_STRUCT.size
 UNUSED_TYPE_GUID = str(uuid.UUID(int=0))
 
-# The fields of the protective partition are the boot indicator, the first CHS address, the partition type, the last
-# CHS address, the first LBA and the size in LBAs.
 # The first 440 bytes of an MBR are boot code. grub-install --target=i386-pc puts its boot code there.
 BOOT_CODE_SIZE = 440
+# The fields of the protective partition are the boot indicator, the first CHS address, the partition type, the last
+# CHS address, the first LBA and the size in LBAs.
 PMBR_ENTRY_STRUCT = struct.Struct("<B3sB3sII")
 PMBR_ENTRY_OFFSET = 446
 MBR_SIGNATURE = b"\x55\xaa"
@@ -72,7 +76,13 @@ def entries_blocks(block_size: int) -> int:
     return -(-ENTRIES_SIZE // block_size)
 
 
-def pack_pmbr(logical_blocks: int, block_size: int, boot: bool = False, boot_code: bytes = b"") -> bytes:
+def usable_range(geometry: BlockGeometry) -> tuple[int, int]:
+    """Return the first and the last usable LBA of a table that `write_gpt` writes to a device with `geometry`."""
+    entries = entries_blocks(geometry.logical_block_size)
+    return 2 + entries, geometry.logical_blocks - 2 - entries
+
+
+def pack_pmbr(logical_blocks: int, block_size: int, boot: bool, boot_code: bytes) -> bytes:
     """Return a protective MBR with one partition of type 0xEE for the whole disk.
 
     With `boot`, the partition has the boot indicator. The MBR starts with `boot_code`.
@@ -173,8 +183,6 @@ def unpack_entry(number: int, data: bytes, offset: int) -> GptPartition | None:
     if type_guid == bytes(16):
         return None
 
-    # The name ends at the first NUL character. Bytes after it can be left from an older, longer name.
-    name_end = next((i for i in range(0, len(name), 2) if name[i : i + 2] == b"\x00\x00"), len(name))
     return GptPartition(
         number=number,
         type_guid=str(uuid.UUID(bytes_le=type_guid)),
@@ -182,5 +190,6 @@ def unpack_entry(number: int, data: bytes, offset: int) -> GptPartition | None:
         first_lba=first_lba,
         last_lba=last_lba,
         attributes=attributes,
-        name=name[:name_end].decode("utf-16-le", errors="replace"),
+        # The name ends at the first NUL character. Bytes after it can be left from an older, longer name.
+        name=name.decode("utf-16-le", errors="replace").partition("\x00")[0],
     )

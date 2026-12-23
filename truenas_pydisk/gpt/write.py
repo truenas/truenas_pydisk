@@ -10,18 +10,19 @@ from truenas_pydisk.block.rawio import device_size, write_at
 from truenas_pydisk.gpt.ondisk import (
     BOOT_CODE_SIZE,
     ENTRY_COUNT,
+    MAX_NAME_BYTES,
     UNUSED_TYPE_GUID,
     GptHeader,
     entries_blocks,
     pack_entries,
     pack_header,
     pack_pmbr,
+    usable_range,
 )
 from truenas_pydisk.gpt.types import GptPartition, GptTable
 
-__all__ = ("MAX_ATTRIBUTES", "MAX_NAME_BYTES", "check_guid", "check_partition", "check_table", "write_gpt")
+__all__ = ("MAX_ATTRIBUTES", "check_guid", "check_partition", "check_table", "write_gpt")
 
-MAX_NAME_BYTES = 72
 MAX_ATTRIBUTES = 2**64 - 1
 
 
@@ -55,8 +56,7 @@ def check_partition(table: GptTable, partition: GptPartition) -> None:
 def check_table(geometry: BlockGeometry, table: GptTable) -> None:
     """Raise `ValueError` if `table` is not a valid GPT for a device with `geometry`."""
     check_guid(table.disk_guid, "The disk GUID")
-    lowest = 2 + entries_blocks(geometry.logical_block_size)
-    highest = geometry.logical_blocks - 2 - entries_blocks(geometry.logical_block_size)
+    lowest, highest = usable_range(geometry)
     if not lowest <= table.first_usable_lba <= table.last_usable_lba <= highest:
         raise ValueError(
             f"The usable range {table.first_usable_lba}-{table.last_usable_lba} is not in {lowest}-{highest}"

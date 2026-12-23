@@ -7,26 +7,17 @@ from pathlib import Path
 import struct
 import subprocess
 
+from conftest import KEY_A, KEY_B, check_two_hosts
 import pytest
 
-from truenas_pydisk.errors import CommandError
-from truenas_pydisk.nvme import (
-    preempt_key,
-    read_keys,
-    read_reservation,
-    register_ignore_key,
-    register_new_key,
-    reserve_key,
-    update_key,
-)
+from truenas_pydisk import nvme
+from truenas_pydisk.nvme import read_keys, register_ignore_key, register_new_key
 from truenas_pydisk.nvme.passthru import NvmePassthruCmd
 from truenas_pydisk.nvme.reservation import REPORT_LENGTH, parse_report
 
 NVMET = Path("/sys/kernel/config/nvmet")
 SUBSYSTEM = NVMET / "subsystems/pydisk"
 PORT = NVMET / "ports/4242"
-KEY_A = 0x1111111100000001
-KEY_B = 0x2222222200000001
 
 
 def report(registrants: tuple[tuple[int, int], ...], count: int, extended: bool) -> bytes:
@@ -117,25 +108,7 @@ def nvme_hosts(tmp_path: Path) -> Iterator[Callable[[int], list[int]]]:
 
 
 def test_reservation_between_two_hosts(nvme_hosts: Callable[[int], list[int]]) -> None:
-    a, b = nvme_hosts(2)
-    register_new_key(a, KEY_A)
-    reserve_key(a, KEY_A)
-    register_ignore_key(b, KEY_B)
-    assert read_keys(a) == (KEY_A, KEY_B)
-    assert read_reservation(b) == KEY_A
-    with pytest.raises(CommandError) as error:
-        reserve_key(b, KEY_B)
-    assert error.value.reservation_conflict
-
-    preempt_key(b, key=KEY_B, preempted_key=KEY_A)
-    assert read_reservation(a) == KEY_B
-    with pytest.raises(CommandError) as error:
-        update_key(a, key=KEY_A, new_key=KEY_A + 1)
-    assert error.value.reservation_conflict
-
-    update_key(b, key=KEY_B, new_key=KEY_B + 1)
-    assert read_reservation(a) == KEY_B + 1
-    assert read_keys(a) == (KEY_B + 1,)
+    check_two_hosts(nvme, *nvme_hosts(2))
 
 
 def test_register_ignore_key_replaces_the_key_of_the_host(nvme_hosts: Callable[[int], list[int]]) -> None:

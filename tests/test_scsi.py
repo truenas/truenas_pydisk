@@ -5,24 +5,13 @@ import ctypes
 import fcntl
 import struct
 
+from conftest import KEY_A, KEY_B, check_two_hosts
 import pytest
 
-from truenas_pydisk.errors import CommandError
-from truenas_pydisk.scsi import (
-    preempt_key,
-    read_keys,
-    read_reservation,
-    register_ignore_key,
-    register_new_key,
-    reserve_key,
-    send_command,
-    update_key,
-)
+from truenas_pydisk import scsi
+from truenas_pydisk.scsi import read_keys, register_new_key, send_command
 from truenas_pydisk.scsi.reservation import READ_LENGTH, parse_keys, parse_reservation
 from truenas_pydisk.scsi.sgio import TIMEOUT_MS, SgIoHdr, command_failed, sense_key
-
-KEY_A = 0x1111111100000001
-KEY_B = 0x2222222200000001
 
 
 def keys_data(length: int, keys: tuple[int, ...]) -> bytes:
@@ -92,25 +81,7 @@ def test_parse_reservation() -> None:
 
 
 def test_reservation_between_two_hosts(scsi_hosts: Callable[[int], list[int]]) -> None:
-    a, b = scsi_hosts(2)
-    register_new_key(a, KEY_A)
-    reserve_key(a, KEY_A)
-    register_ignore_key(b, KEY_B)
-    assert read_keys(a) == (KEY_A, KEY_B)
-    assert read_reservation(b) == KEY_A
-    with pytest.raises(CommandError) as error:
-        reserve_key(b, KEY_B)
-    assert error.value.reservation_conflict
-
-    preempt_key(b, key=KEY_B, preempted_key=KEY_A)
-    assert read_reservation(a) == KEY_B
-    with pytest.raises(CommandError) as error:
-        update_key(a, key=KEY_A, new_key=KEY_A + 1)
-    assert error.value.reservation_conflict
-
-    update_key(b, key=KEY_B, new_key=KEY_B + 1)
-    assert read_reservation(a) == KEY_B + 1
-    assert read_keys(a) == (KEY_B + 1,)
+    check_two_hosts(scsi, *scsi_hosts(2))
 
 
 def test_read_keys_with_more_keys_than_the_first_read(scsi_hosts: Callable[[int], list[int]]) -> None:

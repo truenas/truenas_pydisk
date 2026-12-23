@@ -3,7 +3,13 @@ from __future__ import annotations
 import ctypes
 import fcntl
 
-from truenas_pydisk.constants import NVME_SC_RESERVATION_CONFLICT, NVME_SCT_SC_MASK
+from truenas_pydisk.constants import (
+    NVME_IOCTL_ADMIN_CMD,
+    NVME_IOCTL_ID,
+    NVME_IOCTL_IO_CMD,
+    NVME_SC_RESERVATION_CONFLICT,
+    NVME_SCT_SC_MASK,
+)
 from truenas_pydisk.errors import CommandError
 
 __all__ = ("TIMEOUT_MS", "NvmePassthruCmd", "send_command")
@@ -38,18 +44,18 @@ class NvmePassthruCmd(ctypes.Structure):
 
 def send_command(
     fd: int,
-    request: int,
     opcode: int,
     *,
-    nsid: int = 0,
+    admin: bool = False,
     cdw10: int = 0,
     cdw11: int = 0,
     data_out: bytes = b"",
     data_in_length: int = 0,
 ) -> bytes:
-    """Send the NVMe command `opcode` with the ioctl `request` and return the data that the controller sent back.
+    """Send the NVMe command `opcode` and return the data that the controller sent back.
 
-    Raise `CommandError` with the NVMe status when the command fails.
+    This is an I/O command for the namespace of `fd`, or with `admin` an admin command for the controller. Raise
+    `CommandError` with the NVMe status when the command fails.
     """
     if data_out:
         data = ctypes.create_string_buffer(data_out, len(data_out))
@@ -57,14 +63,14 @@ def send_command(
         data = ctypes.create_string_buffer(data_in_length)
     command = NvmePassthruCmd(
         opcode=opcode,
-        nsid=nsid,
+        nsid=0 if admin else fcntl.ioctl(fd, NVME_IOCTL_ID),
         addr=ctypes.addressof(data),
         data_len=len(data),
         cdw10=cdw10,
         cdw11=cdw11,
         timeout_ms=TIMEOUT_MS,
     )
-    status = fcntl.ioctl(fd, request, command)
+    status = fcntl.ioctl(fd, NVME_IOCTL_ADMIN_CMD if admin else NVME_IOCTL_IO_CMD, command)
     if status:
         raise CommandError(
             f"NVMe command {opcode:#04x} failed with status {status:#x}",

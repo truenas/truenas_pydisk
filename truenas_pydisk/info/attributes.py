@@ -3,15 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 import os
 
-from truenas_pydisk.info.identity import read_text
+from truenas_pydisk.info.sysfs import read_celsius, read_int, read_text
 from truenas_pydisk.info.udev import read_udev_properties
 
 __all__ = (
     "DiskAttributes",
     "Temperature",
     "read_attributes",
-    "read_celsius",
-    "read_int",
     "read_temperature",
     "translation",
 )
@@ -37,22 +35,6 @@ class Temperature:
     """The temperature in degrees Celsius."""
     critical: float | None
     """The critical temperature in degrees Celsius."""
-
-
-def read_int(path: str, default: int) -> int:
-    """Return the number in the sysfs file `path`, or `default` when the file has no number."""
-    try:
-        return int(read_text(path) or "")
-    except ValueError:
-        return default
-
-
-def read_celsius(path: str) -> float | None:
-    """Return the millidegrees Celsius in the sysfs file `path` as degrees, or `None` when the file has no number."""
-    try:
-        return int(read_text(path) or "") / 1000
-    except ValueError:
-        return None
 
 
 def read_temperature(name: str) -> Temperature:

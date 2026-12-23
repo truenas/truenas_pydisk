@@ -25,8 +25,9 @@ from truenas_pydisk.info import (
     read_wwid,
     serial_from_udev,
 )
-from truenas_pydisk.info.attributes import read_celsius, translation
+from truenas_pydisk.info.attributes import translation
 from truenas_pydisk.info.identity import serial_from_vpd_page
+from truenas_pydisk.info.sysfs import read_celsius
 from truenas_pydisk.info.udev import parse_udev_data, udev_fallback_identity
 from truenas_pydisk.scsi.inquiry import read_rotation_rate, read_vpd_page, rotation_rate
 

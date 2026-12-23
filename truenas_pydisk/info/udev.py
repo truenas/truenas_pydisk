@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from truenas_pydisk.info.sysfs import read_bytes, read_text
+
 __all__ = (
     "SERIAL_KEYS",
     "UDEV_DATA",
@@ -37,17 +39,13 @@ def parse_udev_data(data: bytes) -> dict[str, str]:
 
 def read_udev_properties(name: str) -> dict[str, str]:
     """Return the properties that udev recorded for the block device `name`, or an empty dict when it has none."""
-    try:
-        with open(f"/sys/class/block/{name}/dev") as f:
-            number = f.read().strip()
-        with open(f"{UDEV_DATA}/b{number}", "rb") as f:
-            return parse_udev_data(f.read())
-    except OSError:
-        return {}
+    number = read_text(f"/sys/class/block/{name}/dev")
+    data = read_bytes(f"{UDEV_DATA}/b{number}") if number else None
+    return parse_udev_data(data) if data else {}
 
 
 def clean(value: str | None) -> str | None:
-    return value.strip() or None if value is not None else None
+    return (value or "").strip() or None
 
 
 def serial_from_udev(properties: Mapping[str, str]) -> str | None:
@@ -72,10 +70,7 @@ def udev_fallback_identity(properties: Mapping[str, str]) -> tuple[str | None, s
     serial of a USB bridge is the same for all LUNs behind it. Only the first LUN gets it, so that the slots of a card
     reader do not become one disk.
     """
-    if (instance := clean(properties.get("ID_INSTANCE"))) and instance != "0:0":
+    if clean(properties.get("ID_INSTANCE")) not in (None, "0:0"):
         return None, None
-    serial = None
-    for key in SERIAL_KEYS[:2]:
-        if serial := clean(properties.get(key)):
-            break
+    serial = clean(properties.get("ID_SCSI_SERIAL")) or clean(properties.get("ID_SERIAL_SHORT"))
     return serial, lunid_from_wwn(properties.get("ID_WWN"))

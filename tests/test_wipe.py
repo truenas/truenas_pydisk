@@ -25,8 +25,8 @@ SIGNATURES = (
     ("linux_raid_member", -64 * 1024, b"\xfc\x4e\x2b\xa9"),
     ("promise_fasttrack_raid_member", -3087 * 512, b"Promise Technology, Inc."),
 )
-BOOT_GEOMETRY = BlockGeometry(size_bytes=10 * GIB, logical_block_size=512, physical_block_size=4096)
-BOOT_TABLE = boot_disk_table(BOOT_GEOMETRY, 4 * GIB)
+GEOMETRY = BlockGeometry(size_bytes=10 * GIB, logical_block_size=512, physical_block_size=4096)
+BOOT_TABLE = boot_disk_table(GEOMETRY, 4 * GIB)
 ZFS_START = BOOT_TABLE.partitions[2].first_lba * 512
 ZFS_END = (BOOT_TABLE.partitions[2].last_lba + 1) * 512
 needs_blkid = pytest.mark.skipif(shutil.which("blkid") is None, reason="needs blkid from util-linux")
@@ -46,11 +46,11 @@ def blkid_type(fd: int, start: int, end: int) -> str:
 def stale_disk(disk: Callable[[int], int], offset: int, magic: bytes) -> tuple[int, int]:
     """Put `magic` at `offset` in the ZFS partition of `BOOT_TABLE`, as an old file system left it, and then write
     `BOOT_TABLE`. Return the file descriptor and the position of `magic`."""
-    fd = disk(BOOT_GEOMETRY.size_bytes)
+    fd = disk(GEOMETRY.size_bytes)
     position = (ZFS_START if offset >= 0 else ZFS_END) + offset
     os.pwrite(fd, magic, position)
     fill(fd, ZFS_START + PARTITION_WIPE_SIZE, MIB)
-    write_gpt(fd, BOOT_GEOMETRY, BOOT_TABLE)
+    write_gpt(fd, GEOMETRY, BOOT_TABLE)
     return fd, position
 
 
@@ -76,10 +76,9 @@ def test_wipe_quick_small_disk(disk: Callable[[int], int]) -> None:
 
 
 def test_wipe_quick_partition_labels(disk: Callable[[int], int]) -> None:
-    geometry = BlockGeometry(size_bytes=10 * GIB, logical_block_size=512, physical_block_size=4096)
-    fd = disk(geometry.size_bytes)
-    table = data_disk_table(geometry)
-    write_gpt(fd, geometry, table)
+    fd = disk(GEOMETRY.size_bytes)
+    table = data_disk_table(GEOMETRY)
+    write_gpt(fd, GEOMETRY, table)
     (partition,) = table.partitions
     start = partition.first_lba * 512
     end = (partition.last_lba + 1) * 512
