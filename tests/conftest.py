@@ -4,12 +4,39 @@ from collections.abc import Callable, Iterator
 import os
 from pathlib import Path
 import subprocess
+from types import ModuleType
 
 import pytest
+
+from truenas_pydisk.errors import CommandError
 
 TARGET = Path("/sys/kernel/config/target")
 BACKSTORE = TARGET / "core/fileio_0/pydisk"
 SERIAL = "8c1a6f2e-0d3b-4a5c-9e7f-1b2c3d4e5f60"
+KEY_A = 0x1111111100000001
+KEY_B = 0x2222222200000001
+
+
+def check_two_hosts(package: ModuleType, a: int, b: int) -> None:
+    """Check the reservation functions of `scsi` or `nvme` with file descriptors of the same disk on two hosts."""
+    package.register_new_key(a, KEY_A)
+    package.reserve_key(a, KEY_A)
+    package.register_ignore_key(b, KEY_B)
+    assert package.read_keys(a) == (KEY_A, KEY_B)
+    assert package.read_reservation(b) == KEY_A
+    with pytest.raises(CommandError) as error:
+        package.reserve_key(b, KEY_B)
+    assert error.value.reservation_conflict
+
+    package.preempt_key(b, key=KEY_B, preempted_key=KEY_A)
+    assert package.read_reservation(a) == KEY_B
+    with pytest.raises(CommandError) as error:
+        package.update_key(a, key=KEY_A, new_key=KEY_A + 1)
+    assert error.value.reservation_conflict
+
+    package.update_key(b, key=KEY_B, new_key=KEY_B + 1)
+    assert package.read_reservation(a) == KEY_B + 1
+    assert package.read_keys(a) == (KEY_B + 1,)
 
 
 @pytest.fixture

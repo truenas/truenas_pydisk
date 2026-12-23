@@ -4,6 +4,7 @@ from collections.abc import Callable
 import re
 import string
 
+from truenas_pydisk.info.sysfs import read_bytes, read_text
 from truenas_pydisk.info.udev import read_udev_properties, udev_fallback_identity
 from truenas_pydisk.scsi.inquiry import rotation_rate, valid_rpm
 
@@ -14,11 +15,9 @@ __all__ = (
     "cached_rotation_rate",
     "join_serial_lunid",
     "lunid_from_wwid",
-    "read_bytes",
     "read_identity",
     "read_inquiry",
     "read_sysfs_serial",
-    "read_text",
     "read_wwid",
     "serial_from_vpd_page",
 )
@@ -27,24 +26,6 @@ HEX_DIGITS = frozenset(string.hexdigits.lower())
 # SPC does not allow control characters and DEL in a serial. The quote and the backslash are allowed, but no real serial
 # has them, and they break the JSON that netdata makes from serials without escaping.
 SERIAL_STRIP = re.compile(r"[\x00-\x1f\x7f\x22\x5c]")
-
-
-def read_text(path: str) -> str | None:
-    """Return the text of the sysfs file `path` without the spaces at the ends, or `None` when it cannot be read."""
-    try:
-        with open(path) as f:
-            return f.read().strip()
-    except (OSError, ValueError):
-        return None
-
-
-def read_bytes(path: str) -> bytes | None:
-    """Return the bytes of the sysfs file `path`, or `None` when it cannot be read."""
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except OSError:
-        return None
 
 
 def serial_from_vpd_page(page: bytes) -> str:
@@ -56,12 +37,13 @@ def serial_from_vpd_page(page: bytes) -> str:
 
 def read_sysfs_serial(name: str) -> str | None:
     """Return the serial of the disk `name` from sysfs, or `None` when sysfs has none."""
-    serial = read_text(f"/sys/block/{name}/device/serial") or read_text(f"/sys/block/{name}/serial")
-    if not serial and (page := read_bytes(f"/sys/block/{name}/device/vpd_pg80")):
-        serial = serial_from_vpd_page(page)
-    if not serial:
-        serial = read_text(f"/sys/block/{name}/uuid")
-    return serial or None
+    return (
+        read_text(f"/sys/block/{name}/device/serial")
+        or read_text(f"/sys/block/{name}/serial")
+        or serial_from_vpd_page(read_bytes(f"/sys/block/{name}/device/vpd_pg80") or b"")
+        or read_text(f"/sys/block/{name}/uuid")
+        or None
+    )
 
 
 def read_wwid(name: str) -> str | None:
@@ -84,7 +66,7 @@ def lunid_from_wwid(wwid: str | None) -> str | None:
     else:
         return None
     lunid = wwid.removeprefix(prefix).replace(" ", "")
-    if prefix != "eui." and len(lunid) > 16 and set(lunid[:16]) <= HEX_DIGITS:
+    if prefix != "eui." and set(lunid[:16]) <= HEX_DIGITS:
         lunid = lunid[:16]
     return lunid or None
 
@@ -100,7 +82,7 @@ def read_identity(name: str) -> tuple[str | None, str | None]:
     if serial:
         return serial, lunid
     udev_serial, udev_lunid = udev_fallback_identity(read_udev_properties(name))
-    return udev_serial, udev_lunid if lunid is None else lunid
+    return udev_serial, lunid or udev_lunid
 
 
 def read_inquiry(device: str) -> tuple[str, str, str]:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import fcntl
 import struct
 
 from truenas_pydisk.constants import (
@@ -11,9 +10,6 @@ from truenas_pydisk.constants import (
     NVME_CTRL_CTRATT_128_ID,
     NVME_EXTENDED_DATA_STRUCT,
     NVME_ID_CNS_CTRL,
-    NVME_IOCTL_ADMIN_CMD,
-    NVME_IOCTL_ID,
-    NVME_IOCTL_IO_CMD,
     NVME_PR_ACQUIRE_ACT_ACQUIRE,
     NVME_PR_ACQUIRE_ACT_PREEMPT,
     NVME_PR_CPTPL_CLEARED,
@@ -35,7 +31,7 @@ __all__ = (
     "read_reservation",
     "register_ignore_key",
     "register_new_key",
-    "report_layout",
+    "registrant_layout",
     "reservation_command",
     "reservation_report",
     "reserve_key",
@@ -49,34 +45,21 @@ REPORT_LENGTH = 4096
 def extended_host_ids(fd: int) -> bool:
     """Tell if the controller has 128-bit host IDs, which need the extended reservation report."""
     try:
-        data = send_command(
-            fd, NVME_IOCTL_ADMIN_CMD, NVME_ADMIN_IDENTIFY, cdw10=NVME_ID_CNS_CTRL, data_in_length=IDENTIFY_LENGTH
-        )
+        data = send_command(fd, NVME_ADMIN_IDENTIFY, admin=True, cdw10=NVME_ID_CNS_CTRL, data_in_length=IDENTIFY_LENGTH)
     except OSError:
         return False
     return bool(int.from_bytes(data[96:100], "little") & NVME_CTRL_CTRATT_128_ID)
 
 
-def report_layout(extended: bool) -> tuple[int, int, str]:
-    """Return the header length, the registrant length and the registrant format of a reservation report."""
-    if extended:
-        return 64, 64, "<2xB5xQ"
-    return 24, 24, "<2xB13xQ"
+def registrant_layout(extended: bool) -> struct.Struct:
+    """Return the layout of a registrant in a reservation report. The header of the report has the same length."""
+    return struct.Struct("<2xB5xQ48x" if extended else "<2xB13xQ")
 
 
 def reservation_report(fd: int, extended: bool, length: int) -> bytes:
     """Send Reservation Report and return `length` bytes of the report."""
     cdw11 = NVME_EXTENDED_DATA_STRUCT if extended else 0
-    nsid = fcntl.ioctl(fd, NVME_IOCTL_ID)
-    return send_command(
-        fd,
-        NVME_IOCTL_IO_CMD,
-        NVME_CMD_RESV_REPORT,
-        nsid=nsid,
-        cdw10=length // 4 - 1,
-        cdw11=cdw11,
-        data_in_length=length,
-    )
+    return send_command(fd, NVME_CMD_RESV_REPORT, cdw10=length // 4 - 1, cdw11=cdw11, data_in_length=length)
 
 
 def parse_report(data: bytes, extended: bool) -> tuple[tuple[int, ...], int | None]:
@@ -85,24 +68,18 @@ def parse_report(data: bytes, extended: bool) -> tuple[tuple[int, ...], int | No
     Read only the registrants that are complete in `data`. Give each key one time, also when a host registered it on
     more than one controller.
     """
-    header, size, layout = report_layout(extended)
-    count = min(int.from_bytes(data[5:7], "little"), (len(data) - header) // size)
-    keys = []
-    holder = None
-    for number in range(count):
-        status, key = struct.unpack_from(layout, data, header + number * size)
-        keys.append(key)
-        if status & 1 and holder is None:
-            holder = key
-    return tuple(dict.fromkeys(keys)), holder
+    layout = registrant_layout(extended)
+    count = min(int.from_bytes(data[5:7], "little"), len(data) // layout.size - 1)
+    registrants = tuple(layout.unpack_from(data, number * layout.size) for number in range(1, count + 1))
+    holder = next((key for status, key in registrants if status & 1), None)
+    return tuple(dict.fromkeys(key for _, key in registrants)), holder
 
 
 def read_report(fd: int) -> tuple[tuple[int, ...], int | None]:
     """Return the registered keys of the namespace and the key of the holder, or `None`."""
     extended = extended_host_ids(fd)
     data = reservation_report(fd, extended, REPORT_LENGTH)
-    header, size, _ = report_layout(extended)
-    length = header + int.from_bytes(data[5:7], "little") * size
+    length = (1 + int.from_bytes(data[5:7], "little")) * registrant_layout(extended).size
     if length > REPORT_LENGTH:
         data = reservation_report(fd, extended, length)
     return parse_report(data, extended)
@@ -120,8 +97,7 @@ def read_reservation(fd: int) -> int | None:
 
 def reservation_command(fd: int, opcode: int, cdw10: int, key: int, other_key: int) -> None:
     """Send Reservation Register or Reservation Acquire with the two keys of its data."""
-    nsid = fcntl.ioctl(fd, NVME_IOCTL_ID)
-    send_command(fd, NVME_IOCTL_IO_CMD, opcode, nsid=nsid, cdw10=cdw10, data_out=struct.pack("<QQ", key, other_key))
+    send_command(fd, opcode, cdw10=cdw10, data_out=struct.pack("<QQ", key, other_key))
 
 
 def register_new_key(fd: int, key: int) -> None:

@@ -14,6 +14,7 @@ __all__ = (
     "WIPE_REGION_SIZE",
     "wipe_partitions",
     "wipe_quick",
+    "zero_ends",
     "zero_range",
 )
 
@@ -31,6 +32,12 @@ def zero_range(fd: int, start: int, end: int) -> None:
         write_at(fd, chunk[: end - offset], offset)
 
 
+def zero_ends(fd: int, start: int, end: int, size: int) -> None:
+    """Write zeros to the first and the last `size` bytes of the range from `start` to `end`."""
+    zero_range(fd, start, min(end, start + size))
+    zero_range(fd, max(start, end - size), end)
+
+
 def wipe_partitions(fd: int, block_size: int, partitions: Iterable[GptPartition]) -> None:
     """Write zeros to the first and the last 8 MiB of each partition.
 
@@ -39,10 +46,7 @@ def wipe_partitions(fd: int, block_size: int, partitions: Iterable[GptPartition]
     partitions. Do not call this for a partition that has data to keep.
     """
     for partition in partitions:
-        start = partition.first_lba * block_size
-        end = (partition.last_lba + 1) * block_size
-        zero_range(fd, start, min(end, start + PARTITION_WIPE_SIZE))
-        zero_range(fd, max(start, end - PARTITION_WIPE_SIZE), end)
+        zero_ends(fd, partition.first_lba * block_size, (partition.last_lba + 1) * block_size, PARTITION_WIPE_SIZE)
     os.fsync(fd)
 
 
@@ -58,6 +62,5 @@ def wipe_quick(fd: int, block_size: int) -> None:
         raise OSError(errno.ENOSPC, "The device has a size of 0 bytes")
 
     table = read_gpt(fd, block_size)
-    zero_range(fd, 0, min(size, WIPE_REGION_SIZE))
-    zero_range(fd, max(0, size - WIPE_REGION_SIZE), size)
+    zero_ends(fd, 0, size, WIPE_REGION_SIZE)
     wipe_partitions(fd, block_size, table.partitions if table is not None else ())

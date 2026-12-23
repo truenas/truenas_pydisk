@@ -8,10 +8,10 @@ The library uses only the Python standard library and runs only on Linux.
 
 | Package | Contents |
 |---------|----------|
-| `truenas_pydisk.constants` | ioctl numbers and partition type GUIDs |
+| `truenas_pydisk.constants` | ioctl numbers, SCSI and NVMe command values, and partition type GUIDs |
 | `truenas_pydisk.errors` | The error of a failed disk command |
-| `truenas_pydisk.block` | Disk discovery, identity, block sizes, udev data and wipe |
-| `truenas_pydisk.gpt` | GPT read and write for data disks and boot disks |
+| `truenas_pydisk.block` | Open and lock a disk, block sizes, wipe, and partition re-read and resize in the kernel |
+| `truenas_pydisk.gpt` | GPT read and write, and the partition layouts of data disks and boot disks |
 | `truenas_pydisk.scsi` | SG_IO, persistent reservations and INQUIRY |
 | `truenas_pydisk.nvme` | NVMe passthrough and reservations |
 | `truenas_pydisk.info` | Disk identity, rotation rate, temperature and the list of disks from sysfs and the udev database |

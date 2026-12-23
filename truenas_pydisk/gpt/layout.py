@@ -10,7 +10,7 @@ from truenas_pydisk.constants import (
     LEGACY_BIOS_BOOTABLE_ATTRIBUTE,
     ZFS_LINUX_PARTITION_GUID,
 )
-from truenas_pydisk.gpt.ondisk import entries_blocks
+from truenas_pydisk.gpt.ondisk import usable_range
 from truenas_pydisk.gpt.types import GptPartition, GptTable
 
 __all__ = (
@@ -21,11 +21,11 @@ __all__ = (
     "align_down",
     "align_up",
     "boot_disk_table",
+    "check_partition_size",
     "data_disk_table",
     "data_partition_size",
     "grow_partition",
     "stacked_table",
-    "usable_range",
 )
 
 ALIGNMENT_BYTES = 1024 * 1024
@@ -52,10 +52,10 @@ def data_partition_size(geometry: BlockGeometry) -> int:
     return align_down(geometry.size_bytes - reserve, ALIGNMENT_BYTES)
 
 
-def usable_range(geometry: BlockGeometry) -> tuple[int, int]:
-    """Return the first and the last usable LBA of a table that `write_gpt` writes to a device with `geometry`."""
-    entries = entries_blocks(geometry.logical_block_size)
-    return 2 + entries, geometry.logical_blocks - 2 - entries
+def check_partition_size(size_bytes: int | None, block_size: int) -> None:
+    """Raise `ValueError` if `size_bytes` is given and is not a positive multiple of `block_size`."""
+    if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
+        raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
 
 
 def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | None, int], ...]) -> GptTable:
@@ -68,8 +68,7 @@ def stacked_table(geometry: BlockGeometry, partitions: tuple[tuple[str, int | No
     """
     block_size = geometry.logical_block_size
     for _, size_bytes, _ in partitions:
-        if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
-            raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
+        check_partition_size(size_bytes, block_size)
 
     first_usable_lba, last_usable_lba = usable_range(geometry)
     alignment = max(ALIGNMENT_BYTES, geometry.physical_block_size)
@@ -143,8 +142,7 @@ def grow_partition(geometry: BlockGeometry, table: GptTable, number: int, size_b
     and the attributes of the partition do not change. After `write_gpt`, call `resize_partition` to tell the kernel.
     """
     block_size = geometry.logical_block_size
-    if size_bytes is not None and (size_bytes <= 0 or size_bytes % block_size):
-        raise ValueError(f"The partition size {size_bytes} is not a positive multiple of {block_size}")
+    check_partition_size(size_bytes, block_size)
 
     first_usable_lba, last_usable_lba = usable_range(geometry)
     partitions = list(table.partitions)
