@@ -1,3 +1,10 @@
+truenas-pydisk (1.5.1-0~truenas+1) unstable; urgency=medium
+
+  * Remove duplicate logic and move helpers to the right modules. The
+    functions that the packages export do not change.
+
+ -- caleb <yocalebo@gmail.com>  Wed, 23 Dec 2026 00:00:00 +0000
+
 truenas-pydisk (1.5.0-0~truenas+1) unstable; urgency=medium
 
   * Export send_command from the scsi package, so that truenas_pyenclosure
